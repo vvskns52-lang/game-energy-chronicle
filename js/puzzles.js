@@ -821,17 +821,27 @@ const MIXSRC=[
  {id:'pv',  cap:20, cost:6,  co2:0, why:'낮에만 · 정오 최대',       p:h=>(h>=6&&h<=18)?Math.max(0,Math.sin(Math.PI*(h-6)/12)):0},
  {id:'st',  cap:14, cost:7,  co2:0, why:'낮 + 축열로 초저녁까지',    p:h=>(h>=7&&h<=19)?Math.max(0,Math.sin(Math.PI*(h-7)/12))*0.95:((h>19&&h<=22)?0.5:0)},
  {id:'wind',cap:18, cost:7,  co2:0, why:'하루 종일 · 밤에 조금 더', p:h=>0.5+0.3*Math.cos(Math.PI*h/12)},
- {id:'hyd', cap:16, cost:9,  co2:0, why:'저녁 피크에 집중 방류',     p:h=>(h>=17&&h<=21)?1:0.45},
+ {id:'hyd', cap:19, cost:9,  co2:0, why:'저녁 피크에 집중 방류',     p:h=>(h>=17&&h<=21)?1:0.45},
  {id:'geo', cap:13, cost:11, co2:0, why:'24시간 일정 · 기저부하',    p:h=>0.9},
  {id:'oce', cap:14, cost:10, co2:0, why:'조석 · 하루 네 번 피크',    p:h=>0.18+0.8*Math.abs(Math.sin(Math.PI*(h+1)/6.2))},
  {id:'bio', cap:12, cost:6,  co2:4, why:'24시간 · CO₂ 조금',        p:h=>0.85},
  {id:'wst', cap:12, cost:5,  co2:7, why:'가장 싸지만 CO₂ 많음',      p:h=>0.9},
- {id:'h2',  cap:16, cost:10, co2:0, why:'저장했다 저녁에 방전',      p:h=>(h>=17&&h<=23)?0.95:0.12},
+ {id:'h2',  cap:19, cost:10, co2:0, why:'저장했다 저녁에 방전',      p:h=>(h>=17&&h<=23)?0.95:0.12},
  {id:'fc',  cap:12, cost:8,  co2:2, why:'24시간 · 도심 건물용',      p:h=>0.85},
 ];
 /* 도시의 하루 전력 수요 (0시~23시) */
 const MIXDEM=[46,42,40,39,40,44,54,66,74,76,75,74,73,72,72,74,80,88,96,98,92,80,66,54];
+/* ── 마지막 시련 합격 기준 ──
+   ※ 예전에는 과잉 기준이 142%/3시간이었는데, 전수 탐색(4^10=105만 가지)을 해 보면
+      부족 0시간을 만족하는 어떤 조합도 과잉이 최소 5시간이라 "수학적으로 통과 불가"였다.
+      게다가 화면 문구는 135%·25%, 실제 판정은 142%·28% 로 서로 달라 학생이 보는 목표가 틀렸다.
+      그래서 판정에 쓰는 값을 전부 아래 상수로 모으고, 화면 문구도 이 상수에서 만들어 쓴다.
+      값을 바꾼 뒤에는 반드시 "하나씩 10기"가 통과하는지 다시 확인할 것. */
 const MIX_BUD0=92, MIX_CO2=16, MIX_SHARE=0.28, MIX_MAX=3;
+const MIX_OVER=1.75;        // 수요의 몇 배를 넘으면 '과잉'으로 볼 것인가
+const MIX_OVER_H=5;         // 과잉을 몇 시간까지 봐줄 것인가
+const MIX_OVER_PCT=Math.round(MIX_OVER*100);
+const MIX_SHARE_PCT=Math.round(MIX_SHARE*100);
 /* 숨은 룬 조각 1개당 설비 예산 +5억 — 탐색에 대한 보상 */
 const mixBudget = ()=> MIX_BUD0 + runeCount()*RUNE_BONUS;
 
@@ -840,7 +850,7 @@ PUZ_HINT.mix='기본 예산 92억, CO₂ 16톤, 최대 비중 28%를 만족하�
 PUZZLES.mix=api=>{
   api.mission('하루 24시간, 도시의 불이 꺼지지 않고 전력망이 안정된 계획을 세워라.',
     ['낮(10~15시) 및 저녁 피크(18~21시) 전력 수요 충족 (덕커브 극복)',
-     '24시간 전 구간 무정전 공급 & 과잉 발전(142% 초과) 억제',
+     '24시간 전 구간 무정전 공급 & 과잉 발전('+MIX_OVER_PCT+'% 초과) '+MIX_OVER_H+'시간 이내',
      '설비 예산 '+mixBudget()+'억 이내로 달성',
      'CO₂ 16톤 이하 · 단일 에너지 최대 비중 28% 이하 (골고루 믹스)']);
 
@@ -889,30 +899,30 @@ PUZZLES.mix=api=>{
     for(let h=0;h<24;h++){
       const r=sup[h]/MIXDEM[h]; if(r<minR) minR=r;
       if(sup[h]<MIXDEM[h]-0.01) short++;
-      if(sup[h]>MIXDEM[h]*1.42+0.01) overCount++;
+      if(sup[h]>MIXDEM[h]*MIX_OVER+0.01) overCount++;
     }
     const share = tot>0 ? Math.max.apply(null,per)/tot : 0;
     const dayOK   = [10,11,12,13,14,15].every(h=>sup[h]>=MIXDEM[h]-0.01);
     const peakOK  = [18,19,20,21].every(h=>sup[h]>=MIXDEM[h]-0.01);
-    const overOK  = overCount<=3;
+    const overOK  = overCount<=MIX_OVER_H;
     if(dayOK&&peakOK) api.step(0);
     if(short===0&&overOK) api.step(1);
     const BUD=mixBudget();
     if(short===0&&overOK&&cost<=BUD) api.step(2);
     if(short===0&&overOK&&cost<=BUD&&co2<=MIX_CO2&&share<=MIX_SHARE) api.step(3);
-    upd([short>0 ? short+' h 부족' : (overCount>3 ? overCount+' h 과잉' : '정상 무정전'), cost+' / '+BUD+'억', co2+' / '+MIX_CO2+'톤', tot>0?Math.round(share*100)+' % (≤28%)':'—']);
+    upd([short>0 ? short+' h 부족' : (!overOK ? overCount+' h 과잉' : '정상 무정전'), cost+' / '+BUD+'억', co2+' / '+MIX_CO2+'톤', tot>0?Math.round(share*100)+' % (≤'+MIX_SHARE_PCT+'%)':'—']);
 
     /* ── 배경 ── */
     bgGrid(g,'#16283f','#0b1524');
     TX(g,'🏙️ 빛의 도시 — 하루 24시간 전력 수요와 공급',L,44,20,'#dce8f5');
-    TX(g,'흰 점선 = 도시 수요 · 색칠 = 공급 · 붉은색 = 부족 · 주황색 = 과잉(142% 초과)',L,66,13,'#8fa9c2');
+    TX(g,'흰 점선 = 도시 수요 · 색칠 = 공급 · 붉은색 = 부족 · 주황색 = 과잉('+MIX_OVER_PCT+'% 초과)',L,66,13,'#8fa9c2');
 
     /* ── 부족 및 과잉 구간 표시 ── */
     for(let h=0;h<24;h++){
       const w=(R-L)/23;
       if(sup[h]<MIXDEM[h]-0.01){
         g.fillStyle='rgba(255,90,90,.18)'; g.fillRect(X(h)-w/2, T-8, w, B-T+8);
-      } else if(sup[h]>MIXDEM[h]*1.35+0.01){
+      } else if(sup[h]>MIXDEM[h]*MIX_OVER+0.01){
         g.fillStyle='rgba(255,180,50,.18)'; g.fillRect(X(h)-w/2, T-8, w, B-T+8);
       }
     }
@@ -978,16 +988,16 @@ PUZZLES.mix=api=>{
     /* ── 게이지 3종 ── */
     gauge(g,L,476,232,14, cost/BUD, cost<=BUD?'#79c8f2':'#ff7a7a','💰 설비 비용 (억원)'+(runeCount()?' 🔷+'+(runeCount()*RUNE_BONUS):''), cost+' / '+BUD);
     gauge(g,L+266,476,232,14, co2/MIX_CO2, co2<=MIX_CO2?'#7ae0a8':'#ff7a7a','🌫️ CO₂ (톤/일)', co2+' / '+MIX_CO2);
-    gauge(g,L+532,476,232,14, share/MIX_SHARE, share<=MIX_SHARE?'#f4c04f':'#ff7a7a','⚖️ 최대 비중 (25% 상한)', (tot>0?Math.round(share*100):0)+' / 25 %');
+    gauge(g,L+532,476,232,14, share/MIX_SHARE, share<=MIX_SHARE?'#f4c04f':'#ff7a7a','⚖️ 최대 비중 ('+MIX_SHARE_PCT+'% 상한)', (tot>0?Math.round(share*100):0)+' / '+MIX_SHARE_PCT+' %');
 
     /* ── 상태 메시지 ── */
     let msg, col2;
     if(units===0){ msg='왼쪽에서 발전소를 하나씩 세워 보자. 한 종류만으로는 절대 하루를 채울 수 없다.'; col2='#9fb6cd'; }
     else if(short>0){ msg='⚠ 하루 중 '+short+'시간 동안 전기가 모자란다. (빨간 구간 확인)'; col2='#ff9f9f'; }
-    else if(!overOK){ msg='⚠ 공급량이 수요의 135%를 초과하는 과잉 발전 구간이 '+overCount+'시간 발생! 전력망 계통 과부하 위험.'; col2='#ff9f9f'; }
+    else if(!overOK){ msg='⚠ 공급량이 수요의 '+MIX_OVER_PCT+'%를 넘는 과잉 발전이 '+overCount+'시간 발생! ('+MIX_OVER_H+'시간까지 허용) 전력망 과부하 위험.'; col2='#ff9f9f'; }
     else if(cost>BUD){ msg='⚠ 24시간은 채웠지만 예산을 '+(cost-BUD)+'억 초과했다.'+(runeCount()<10?' (섬의 숨은 룬을 찾으면 예산이 늘어난다)':''); col2='#ff9f9f'; }
     else if(co2>MIX_CO2){ msg='⚠ CO₂가 '+(co2-MIX_CO2)+'톤 초과! 폐기물·바이오 비중을 줄이고 무탄소 재생에너지를 배치하자.'; col2='#ff9f9f'; }
-    else if(share>MIX_SHARE){ msg='⚠ 한 에너지원에 '+Math.round(share*100)+'%나 편중되었다. (상한 25%) 더 다양한 전원으로 분산하자.'; col2='#ffd764'; }
+    else if(share>MIX_SHARE){ msg='⚠ 한 에너지원에 '+Math.round(share*100)+'%나 편중되었다. (상한 '+MIX_SHARE_PCT+'%) 더 다양한 전원으로 분산하자.'; col2='#ffd764'; }
     else { msg='✓ 24시간 무정전 공급 · 과잉 억제 · 예산 & 저탄소 & 고른 비중의 완벽한 스마트 에너지 믹스 달성!'; col2='#7ae0a8'; }
     TX(g,msg,L,524,15,col2);
   }};
