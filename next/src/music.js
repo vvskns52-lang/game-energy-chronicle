@@ -1,6 +1,6 @@
 // 마을마다 다른 배경 음악: 0 A.D.의 연주곡(Wildfire Games, CC BY-SA 3.0)을 줄이거나 소리 크기를 맞춰 쓴다. 출처는 audio/출처.md
-import coast from './audio/coast.mp3'; import valley1 from './audio/valley1.mp3'; import valley2 from './audio/valley2.mp3'; import plain from './audio/plain.mp3'; import volcano from './audio/volcano.mp3'; import map from './audio/map.mp3';
-export const LIST = { coast: [coast], valley: [valley1, valley2], plain: [plain], volcano: [volcano], map: [map] };
+import coast from './audio/coast.mp3'; import valley1 from './audio/valley1.mp3'; import valley2 from './audio/valley2.mp3'; import plain from './audio/plain.mp3'; import volcano from './audio/volcano.mp3'; import map from './audio/map.mp3'; import boss from './audio/boss.mp3';
+export const LIST = { coast: [coast], valley: [valley1, valley2], plain: [plain], volcano: [volcano], map: [map], ...(MON ? { boss: [boss] } : {}) };
 const bytes = u => { const b = atob(u.slice(u.indexOf(',') + 1)), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a.buffer; };
 export function makeMusic(ac, to) {
   const now = { vol: 1, full: 0, night: 0, storm: 0, duck: 0 }, out = ac.createGain(), tone = ac.createBiquadFilter(); out.gain.value = .5; tone.type = 'lowpass'; tone.frequency.value = 16000; out.connect(tone).connect(to);
