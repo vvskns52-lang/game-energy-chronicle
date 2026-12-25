@@ -24,7 +24,7 @@ export const REGIONS = [
     days: [{ name: '맑은 날', text: '아침부터 저녁까지 해가 난다.', need: 21 }, { name: '버스 첫 운행', text: '맑다. 밤에 버스 세 대를 충전해야 한다.', need: 21 }, { name: '장마', text: '하루 종일 비가 온다. 햇빛은 맑은 날의 5분의 1이다.', cloud: .2, rain: 1, need: 18 }],
     people: [
       { who: 'farmer', name: '농부 만수', at: [5.5, 33], say: ['논에 그늘이 지면 벼가 안 여물어. 밥은 먹어야 할 것 아닌가.', '북쪽 길 끝에 돌밭이 있어. 십 년째 아무것도 못 심은 땅이지.'] },
-      { who: 'haenyeo', name: '외양간 할머니', tint: { vest: '#a3533a', shirt: '#4c6f8f', pants: '#3f4a3c', hair: '#8b857e' }, at: [22, -25], say: ['소 백 마리가 날마다 거름을 산더미로 내놓아. 냄새가 고약해서 집 가까이는 못 둬.', '거름을 통에 넣고 덮어 두면 가스가 나와. 그걸로 불도 때고 밥도 지었지.'] },
+      { who: 'haenyeo', name: '외양간 할머니', tint: { vest: '#a3533a', shirt: '#4c6f8f', pants: '#3f4a3c', hair: '#8b857e' }, at: [22, -25], say: ['섬 목장에서 소 삼천 마리 거름이 날마다 여기로 모여. 냄새가 고약해서 집 가까이는 못 둬.', '거름을 통에 넣고 덮어 두면 가스가 나와. 그걸로 불도 때고 밥도 지었지.'] },
       { who: 'child', name: '보리', tint: { shirt: '#e0a93a', pants: '#4a6478', boots: '#4f8a63' }, at: [-4, 6], walk: [5, 9], say: ['해가 지면 뭐로 불을 켜요? 해를 병에 담아 두면 안 돼요?'] }] },
   { id: 'volcano', name: '눈 덮인 화산', kind: '화산 마을', peak: 1900, money: 112, wind: [4.2, .3, .045, 9.5], wood: [.54, 24], sunEl: 24, haze: .8, walls: ['#8d5a45', '#4f6470', '#a08a62', '#71504a'], roofs: ['#dfe6ec', '#d3dde5', '#e6ebee', '#c9d5de'], snow: true, spot: [-31, 23], start: [6, 60],
     path: [[8, 82], [7, 54], [3, 30], [0, 0], [10, -18], [22, -26], [30, -46], [40, -62], [46, -78]], shop: ['geo', 'wind', 'solar', 'battery'],

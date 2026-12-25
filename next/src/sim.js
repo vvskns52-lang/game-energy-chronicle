@@ -5,8 +5,9 @@ const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 // ── 해의 길: 동(+x) → 남(+z) → 서(-x) ──
 export function sunAt(h) { const el = REG.sunEl, half = el < 30 ? 3.7 : 6.4, k = (h - 12.3) / half, a = k * Math.PI / 2; const y = Math.cos(a) * Math.sin(el * Math.PI / 180); return [-Math.sin(a), y, Math.cos(a) * Math.cos(el * Math.PI / 180)]; }
 export function sunSite(x, z, tilt = 31) { const cT = .96 * Math.cos(tilt * Math.PI / 180), sT = .96 * Math.sin(tilt * Math.PI / 180);
-  const y0 = hAt(x, z) + 1.5, out = []; const gx = (hAt(x + 2, z) - hAt(x - 2, z)) / 4, gz = (hAt(x, z + 2) - hAt(x, z - 2)) / 4;
-  for (let h = 0; h < 24; h++) { const [sx, sy, sz] = sunAt(h); let v = 0; if (sy > .03) { v = Math.min(1, Math.max(0, cT * sy + sT * sz + .12 * Math.abs(sx) - (gz * sz + gx * sx) * .8) * 1.02) * ss(.02, .2, sy); const hl = Math.hypot(sx, sz) || 1; for (let d = 8; d < 150; d *= 1.35) if (hAt(x + sx / hl * d, z + sz / hl * d) > y0 + sy / hl * d) { v *= .12; break; } } out.push(v); }
+  const y0 = hAt(x, z) + 1.5, out = [], tree = 1 - .45 * (forest(x + 11, z) + forest(x - 11, z) + forest(x, z + 11)) / 3; // 둘레 숲이 드리우는 그늘
+  const gx = (hAt(x + 2, z) - hAt(x - 2, z)) / 4, gz = (hAt(x, z + 2) - hAt(x, z - 2)) / 4;
+  for (let h = 0; h < 24; h++) { const [sx, sy, sz] = sunAt(h); let v = 0; if (sy > .03) { v = Math.min(1, Math.max(0, cT * sy + sT * sz + .12 * Math.abs(sx) - (gz * sz + gx * sx) * .8) * 1.02) * ss(.02, .2, sy); const hl = Math.hypot(sx, sz) || 1; for (let d = 8; d < 150; d *= 1.35) if (hAt(x + sx / hl * d, z + sz / hl * d) > y0 + sy / hl * d) { v *= .12; break; } } out.push(v * tree); }
   return out;
 }
 export const TIDE = [-74, -56], PIER = [-67, 6], SPRING = [27, -31], BARN = [38, -30];
@@ -54,7 +55,7 @@ export function output(o, h, day) {
 }
 export const capOf = o => o.type === 'battery' ? 3600 : o.type === 'pumped' ? Math.round(o.m.high * 190) : 0, effOf = o => o.type === 'battery' ? .92 : .78;
 export const FUEL = 8400, BIO = 700;
-export function newDay(list) { const st = list.filter(o => TYPES[o.type].store), cap = st.reduce((a, o) => a + capOf(o), 0); return { h: 0, cap, soc: cap * .35, cut: -1, fuel: list.some(o => o.type === 'biogas') ? FUEL : 0, log: [], lit: 0, kwh: {}, gen: {}, need: 0, wasted: 0, maxIn: st.reduce((a, o) => a + (o.type === 'battery' ? 1200 : 1500), 0), eff: st.length ? st.reduce((a, o) => a + effOf(o), 0) / st.length : 1 }; }
+export function newDay(list, kept) { const st = list.filter(o => TYPES[o.type].store), cap = st.reduce((a, o) => a + capOf(o), 0); return { h: 0, cap, soc: Math.min(cap, kept ?? cap * .35), cut: -1, fuel: list.some(o => o.type === 'biogas') ? FUEL : 0, log: [], lit: 0, kwh: {}, gen: {}, need: 0, wasted: 0, maxIn: st.reduce((a, o) => a + (o.type === 'battery' ? 1200 : 1500), 0), eff: st.length ? st.reduce((a, o) => a + effOf(o), 0) / st.length : 1 }; }
 export function tick(D, list, dayN, day, dt) {
   const h = D.h, need = demand(h, dayN, day) * (D.cut > h ? .8 : 1), by = {}; let sum = 0; for (const o of list) { const p = output(o, h, day); if (p > 0) { by[o.type] = (by[o.type] || 0) + p; sum += p; o.kwh = (o.kwh || 0) + p * dt; o.now = p; D.gen[o.type] = (D.gen[o.type] || 0) + p * dt / list.filter(q => q.type === o.type).length; } else o.now = 0; }
   let sup = Math.min(sum, need), left = need - sum; const row = { h, need, by: {}, store: 0, bio: 0 }; const f = sum > need ? need / sum : 1; for (const k in by) row.by[k] = by[k] * f;
