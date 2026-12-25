@@ -23,3 +23,7 @@
 | `src/main.js` `ui.js` | 진행, 입력, 카메라, 그래프 |
 
 사람 모형 원본(3D Builds): https://claude.ai/artifact/Unug59JQY3tCd7oPJYWeNA
+
+- `src/fly.js`: 날개와 빛 조각. `src/ride.js`: 뗏목, 햇빛 수레, 솟는 김, 밧줄.
+- 저장한 전기는 다음 날로 이어진다. 하루를 넘기지 못하면 저장소를 절반까지 채우고 다시 시작한다.
+- 검토 기록: `review/`(제미나이 1차), `review/2차/`(제미나이와 GPT).
