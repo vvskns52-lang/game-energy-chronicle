@@ -50,7 +50,7 @@ export const COACH = {
   dark: ['전기가 모자란다', '전기를 아껴 써 달라고 부탁하면 두 시간 반 동안 마을이 쓰는 전기가 5분의 1쯤 줄어든다. 하루에 두 번까지 할 수 있고, 남긴 부탁은 한 번에 1억 원이 된다. 언제 쓰는 것이 좋을까?', '#ask'],
   trouble: ['고장이 났다', '느낌표가 뜬 시설은 고칠 때까지 전기를 만들지 못한다. 느낌표를 누르거나 고치기 단추를 누르면 고치러 간다.', '#brk'],
 };
-export const HELP = touch => `<h2>어떻게 하는 놀이일까?</h2><div class="help"><b>목표</b><p>불 꺼진 마을에 발전 시설을 세워 사흘 동안 불을 지킨다. 마을마다 센 힘이 다르다.</p><b>조사하기</b><p>${touch ? '왼쪽 원으로 걷고 화면을 밀어 둘러본다.' : 'WASD로 걷고 마우스를 끌어 둘러본다. Shift는 달리기, E는 말 걸기와 기록하기.'} 깃발이 선 곳에서 하루 변화를 기록하면 조사비 2억 원을 받는다.</p><b>세우기</b><p>조사 지도를 보고 자리를 고른 뒤 높이, 기울기, 깊이를 맞춘다. 마을 사람이 불편해하면 지원금이 줄어든다.</p><b>하루 보내기</b><p>고장이 나면 바로 고치고, 모자랄 것 같으면 전기를 아껴 달라고 부탁한다. 날마다 날씨가 달라진다.</p></div><div class="btns"><button class="go">알겠어요</button></div>`;
+export const HELP = touch => `<h2>어떻게 하는 놀이일까?</h2><div class="help"><b>목표</b><p>불 꺼진 마을에 발전 시설을 세워 사흘 동안 불을 지킨다. 마을마다 센 힘이 다르다.</p><b>조사하기</b><p>${touch ? '왼쪽 원으로 걷고 화면을 밀어 둘러본다.' : 'WASD로 걷고 마우스를 끌어 둘러본다. Shift는 달리기, E는 말 걸기와 기록하기, Space는 뛰어오르기다. 뛰면서 Space를 누르고 있으면 날개가 펴진다.'} 깃발이 선 곳에서 하루 변화를 기록하면 조사비 2억 원을 받는다.</p><b>세우기</b><p>조사 지도를 보고 자리를 고른 뒤 높이, 기울기, 깊이를 맞춘다. 마을 사람이 불편해하면 지원금이 줄어든다.</p><b>하루 보내기</b><p>고장이 나면 바로 고치고, 모자랄 것 같으면 전기를 아껴 달라고 부탁한다. 날마다 날씨가 달라진다.</p></div><div class="btns"><button class="go">알겠어요</button></div>`;
 // 하루 변화 그림
 export function curve(cv, f, unit, guess = null) {
   const r = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight; cv.width = W * r; cv.height = H * r; const c = cv.getContext('2d'); c.scale(r, r); let mx = 0; for (let h = 0; h <= 24; h += .1) mx = Math.max(mx, f(h)); mx = mx * 1.25 || 1; const X = h => 6 + h / 24 * (W - 12), Y = v => H - 28 - v / mx * (H - 56);
