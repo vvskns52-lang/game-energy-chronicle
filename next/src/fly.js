@@ -1,6 +1,6 @@
 // 바람 타고 날기: 뛰어올라 날개를 펴면 비탈을 타고 오르는 바람이 몸을 띄운다. 바람은 서(-x)에서 동(+x)으로 분다.
 import * as THREE from 'three';
-import { hAt, windBase, WORLD } from './land.js';
+import { hAt, windBase, WORLD, riverX, riverY } from './land.js'; import { RAMPS, VENTS } from './ride.js';
 import { mk, std } from './build3d.js';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 // 상승 기류: 바람을 맞는 비탈 가까이에서만 생긴다(땅에서 멀어지면 약해진다)
@@ -12,11 +12,15 @@ export function makeGlider() {
   const wood = std('#7a5236', .85), rod = (p, q, r) => { const d = new THREE.Vector3().subVectors(q, p), m = mk(new THREE.CylinderGeometry(r, r, d.length(), 7), wood); m.position.copy(p).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); g.add(m); }, V = (x, y, z) => new THREE.Vector3(x, y, z); rod(V(-.34, 0, 0), V(.34, 0, 0), .018); for (const e of [-1, 1]) { rod(V(e * .28, 0, 0), V(e * .5, .57, -.2), .011); rod(V(e * .28, 0, 0), V(e * .5, .57, .22), .011); rod(V(e * .3, 0, 0), V(e * 1.35, .24, 0), .009); }
   g.visible = false; return g;
 }
-// 빛 조각: [x, z, 땅에서(+) 또는 바다에서(@) 높이]
-const SHARDS = { coast: [[12.5, 51, 1.1], [30, -20, 1.2], [46, -39, 1.3], [-43, -44, 1.3], [33, -46, 9], [29, -58, 11], [27, -38, 13], [15, -30, 17], [3, -22, 14], [-9, -10, 11], [-60, -44, 17], [-66, -26, 12], [-56, -8, 7]] };
+// 빛 조각: [x, z, 땅에서 잰 높이]. 골짜기의 물길은 river(z, 가운데에서 벗어난 정도, 물에서 잰 높이)
+const river = (z, off, up) => [riverX(z) + off, z, 0, riverY(z) + up], after = ([x, z, a], d, up) => [x + Math.sin(a) * d, z + Math.cos(a) * d, up];
+const SHARDS = { coast: () => [[12.5, 51, 1.1], [30, -20, 1.2], [46, -39, 1.3], [-43, -44, 1.3], [33, -46, 9], [29, -58, 11], [27, -38, 13], [15, -30, 17], [3, -22, 14], [-9, -10, 11], [-60, -44, 17], [-66, -26, 12], [-56, -8, 7]],
+  valley: () => [river(-90, 1.8, 1.2), river(-80, -2, 1.2), river(-70, 1.6, 1.2), river(-51, 0, 7.5), river(-40, -2, 1.2), river(-24, 2.2, 1.2), river(-6, -2, 1.2), river(14, 2, 1.2), river(38, -1.6, 1.2), [-12, -46, 1.2], [-36, -38, 13], [-22, -26, 15], [-9, -14, 12]],
+  plain: () => [...RAMPS.flatMap(q => [after(q, 9, 3.6), after(q, 17, 3.2)]), [-71, -73, 1.3], [-52, -60, 9], [72, 38, 1.2], [-62, 46, 1.2], [60, -8, 1.2]],
+  volcano: () => [...VENTS.map(([x, z], i) => [x, z, i % 2 ? 9 : 13]), [-22, -44, 15], [4, -50, 14], [56, -14, 13], [22, 20, 9], [8, 46, 1.2], [38, -66, 1.4], [-70, 14, 1.3]] };
 export function makeShards(parent, id) {
   const geo = new THREE.OctahedronGeometry(.34), halo = new THREE.SphereGeometry(.62, 16, 12), m = new THREE.MeshStandardMaterial({ color: '#ffd889', emissive: '#ffab3a', emissiveIntensity: 1.7, roughness: .3 }), hm = new THREE.MeshBasicMaterial({ color: '#ffcf7a', transparent: true, opacity: .22, depthWrite: false });
-  return (SHARDS[id] || []).map(([x, z, up], i) => { const g = new THREE.Group(), y = Math.max(0, hAt(x, z)) + up; const a = new THREE.Mesh(geo, m); a.scale.y = 1.5; g.add(a, new THREE.Mesh(halo, hm)); g.position.set(x, y, z); parent.add(g); return { x, y, z, g, i, got: false }; });
+  return SHARDS[id]().map(([x, z, up, abs], i) => { const g = new THREE.Group(), y = abs ?? Math.max(0, hAt(x, z)) + up; const a = new THREE.Mesh(geo, m); a.scale.y = 1.5; g.add(a, new THREE.Mesh(halo, hm)); g.position.set(x, y, z); parent.add(g); return { x, y, z, g, i, got: false }; });
 }
 // 상승 기류를 눈으로 보여 주는 풀잎
 export function makeDraft(scene) {
@@ -24,9 +28,9 @@ export function makeDraft(scene) {
   return { m: im, update(dt, X, Y, Z, gust, t) { p.forEach((q, i) => { q.t -= dt; if (q.t < 0) { q.t = 1.2 + Math.random() * 1.8; const x = X + (Math.random() - .5) * 46, z = Z + (Math.random() - .5) * 46, y = Math.max(0, hAt(x, z)) + Math.random() * 9; if (liftAt(x, z, y, gust) > 1.7) Object.assign(q, { x, y, z }); else q.y = -99; } if (q.y > -50) { const l = liftAt(q.x, q.z, q.y, gust); q.y += (l * 1.1 + .4) * dt; q.x += (1.5 + l * .5) * dt; } o.position.set(q.x, q.y, q.z); o.rotation.set(t * 2 + q.s, t * 1.3 + q.s, .3); o.scale.setScalar(q.y > -50 ? Math.min(1, q.t * 2) : 0); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.instanceMatrix.needsUpdate = true; } };
 }
 // 공중에서의 한 걸음. P: 주인공, want: 가려는 방향(없으면 null), hold: 날개를 펴고 있는가
-export function airStep(P, dt, want, push, hold, gust) {
+export function airStep(P, dt, want, push, hold, gust, vent = 0, wing = 0) {
   P.fly = hold && (P.fly || P.vy < 3.5); const w = windBase(P.x, P.z) * gust;
-  if (P.fly) { const l = liftAt(P.x, P.z, P.y, gust), aim = -2 + l; P.vy += (aim - P.vy) * Math.min(1, dt * 2.6); P.lift = l; if (want !== null) { let d = want - P.a; d = Math.atan2(Math.sin(d), Math.cos(d)); const r = cl(d * 2.4, -1.9, 1.9) * dt; P.a += r; P.roll += (cl(-d, -.5, .5) - P.roll) * Math.min(1, dt * 4); } else P.roll *= Math.exp(-dt * 4); P.hs += ((want === null ? 6.5 : 8.8) - P.hs) * Math.min(1, dt * 1.6); }
+  if (P.fly) { const l = liftAt(P.x, P.z, P.y, gust), aim = -2 + wing * .2 + l + vent * 9; P.vy += (aim - P.vy) * Math.min(1, dt * 2.6); P.lift = l + vent * 9; if (want !== null) { let d = want - P.a; d = Math.atan2(Math.sin(d), Math.cos(d)); const r = cl(d * 2.4, -1.9, 1.9) * dt; P.a += r; P.roll += (cl(-d, -.5, .5) - P.roll) * Math.min(1, dt * 4); } else P.roll *= Math.exp(-dt * 4); P.hs += ((want === null ? 6.5 : 8.8 + wing * .5) - P.hs) * Math.min(1, dt * 1.6); }
   else { P.vy -= 13.5 * dt; P.roll *= Math.exp(-dt * 6); P.lift = 0; if (want !== null) { let d = want - P.a; d = Math.atan2(Math.sin(d), Math.cos(d)); P.a += d * Math.min(1, dt * 4); P.hs += (5 * push - P.hs) * Math.min(1, dt * 2); } }
   const nx = P.x + (Math.sin(P.a) * P.hs + (P.fly ? w * .16 : 0)) * dt, nz = P.z + Math.cos(P.a) * P.hs * dt; if (hAt(nx, nz) < P.y + .7) { P.x = nx; P.z = nz; } else P.hs *= .6; const R = Math.hypot(P.x, P.z), M = WORLD * .5 - 22; if (R > M) { P.x *= M / R; P.z *= M / R; } P.y += P.vy * dt; const h = hAt(P.x, P.z);
   if (P.y <= Math.max(h, 0)) { const wet = h < .35; P.air = false; P.fly = false; P.vy = 0; P.roll = 0; P.y = Math.max(h, 0); return wet ? 'wet' : 'land'; } return '';
