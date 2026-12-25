@@ -5,11 +5,11 @@ const [, , src, rigf, out] = process.argv, D = JSON.parse(fs.readFileSync(src)),
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], nz = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
 const lin = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); };
 // 부품별: [남길 오차(mm), 거칠기, 천이면 1]
-const KIND = { face: [.42, .55], hands: [.9, .6], white: [.3, .12], iris: [.2, .08], pupil: [.2, .05], brow: [.4, .8], hair: [1.5, .5], beard: [1.1, .7], default: [2, .92] };
+const KIND = { face: [.12, .62], hands: [.8, .62], eye: [.2, .16], shine: [.2, .3], brow: [.3, .8], mouth: [.25, .6], glasses: [.3, .35], hair: [1.1, .62], beard: [1.1, .8], default: [1.4, .9] };
 const BONES = ['hips', 'spine', 'chest', 'head', 'armR', 'foreR', 'handR', 'armL', 'foreL', 'handL', 'legR', 'shinR', 'footR', 'legL', 'shinL', 'footL'], bi = Object.fromEntries(BONES.map((b, i) => [b, i]));
 function weights(kind, p, r) {
   const w = new Float32Array(16), R = p[0] >= 0, s = R ? 1 : -1, m = v => [v[0] * s, v[1], v[2]], S = m(r.S), E = m(r.E), W = m(r.W), H = m(r.H), K = m(r.K), A = m(r.A), c = R ? 'R' : 'L';
-  if (['white', 'iris', 'pupil', 'brow', 'hair', 'beard', 'hat', 'hatband', 'glasses'].includes(kind)) { w[bi.head] = 1; return w; }
+  if (['eye', 'shine', 'mouth', 'brow', 'hair', 'beard', 'hat', 'hatband', 'glasses'].includes(kind)) { w[bi.head] = 1; return w; }
   if (kind === 'face') { const k = ss(r.neck - 36, r.neck + 34, p[2]); w[bi.head] = k; w[bi.chest] = 1 - k; return w; }
   if (kind === 'hands') { w[bi['hand' + c]] = 1; return w; }
   if (['pack', 'roll', 'scarf', 'strap'].includes(kind)) { w[bi.chest] = 1; return w; }
@@ -29,9 +29,8 @@ for (const b of D.bodies) {
   const [err, rough] = KIND[kind] || KIND.default, sc = MS.getScale(V, 3), clean = I.filter((_, i) => { const t = i - i % 3; return I[t] !== I[t + 1] && I[t + 1] !== I[t + 2] && I[t] !== I[t + 2]; });
   const me = people[who] ??= { lod: [{ p: [], n: [], c: [], s: [], w: [], i: [] }, { p: [], n: [], c: [], s: [], w: [], i: [] }], rig: r }; const base = lin(b.color);
   [err, err * 5 + 2].forEach((e, li) => { const [ix] = MS.simplify(clean, V, 3, 0, e / sc, ['Prune']); const o = me.lod[li], re = new Map(); (o.k ??= []).push([kind, o.p.length / 3, b.color]); for (const q of ix) { let z = re.get(q); if (z === undefined) { z = o.p.length / 3; re.set(q, z); const p = [V[q * 3], V[q * 3 + 1], V[q * 3 + 2]], n = nz([Nn[q * 3], Nn[q * 3 + 1], Nn[q * 3 + 2]]); let c = [...base], ro = rough;
-        if (kind === 'face') { const h = r.hs, x = Math.abs(p[0]) / h, y = p[1] / h, zz = (p[2] - r.hc[2]) / h + 1588; const tint = (t, k) => { c = c.map((v, i) => lerp(v, t[i], k)); }; const lipT = lin(r.lip), L = Math.max(0, 1 - ((x / 31) ** 2 + ((zz - 1520.8 - x * x * .0085) / 7.6) ** 2)); tint(lipT, ss(0, .45, L) * (y < -78 ? .85 : 0)); if (L > .2 && y < -78) ro = .4;
-          const red = [base[0] * 1.02, base[1] * .62, base[2] * .55]; tint(red, .5 * Math.exp(-(((x - 42) / 20) ** 2) - ((zz - 1550) / 17) ** 2) * (y < -30 ? 1 : 0)); tint(red, .42 * Math.exp(-((x / 13) ** 2) - ((zz - 1556) / 11) ** 2) * (y < -92 ? 1 : 0)); if (x > 70) tint(red, .35); const eye = Math.exp(-(((x - 33) / 21) ** 2) - ((zz - 1584) / 12) ** 2) * (y < -55 ? 1 : 0); tint([base[0] * .5, base[1] * .4, base[2] * .4], .5 * eye); }
-        else if (kind === 'hands') { } else if (kind === 'hair' || kind === 'beard') { const v = .75 + .5 * Math.abs(Math.sin(p[0] * .09 + p[2] * .02)); c = c.map(q => q * v); }
+        if (kind === 'face') { const x = Math.abs(p[0]) / r.hs, y = p[1] / r.hs, z = (p[2] - r.c) / r.hs, k = .2 * Math.exp(-(((x - 88) / 26) ** 2) - ((z + 44) / 18) ** 2) * (y < -40 ? 1 : 0) + .14 * Math.exp(-((x / 16) ** 2) - ((z + 28) / 14) ** 2) * (y < -170 ? 1 : 0); c = [lerp(c[0], Math.min(1, base[0] * 1.02), k), lerp(c[1], base[1] * .42, k), lerp(c[2], base[2] * .36, k)]; }
+        else if (kind === 'hands') { } else if (kind === 'hair' || kind === 'beard') { const v = .86 + .2 * ss(-.6, .8, n[2]); c = c.map(q => q * v); }
         else { const lo = 1 - .22 * (1 - ss(-.7, .3, n[2])); c = c.map(q => q * lo); }
         const wt = [...weights(kind, p, r)].map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 4), sm = wt.reduce((a, b) => a + b[0], 0) || 1; let u = wt.map(v => Math.round(v[0] / sm * 255)); u[0] += 255 - u.reduce((a, b) => a + b);
         o.p.push(Math.round(p[0] * 10), Math.round(p[2] * 10), Math.round(-p[1] * 10)); o.n.push(Math.round(n[0] * 127), Math.round(n[2] * 127), Math.round(-n[1] * 127)); o.c.push(...c.map(v => Math.round(Math.sqrt(Math.min(1, v)) * 255)), Math.round(ro * 255)); o.s.push(...wt.map(v => v[1])); o.w.push(...u); } o.i.push(z); } me['t' + li] = (me['t' + li] || 0) + ix.length / 3; });

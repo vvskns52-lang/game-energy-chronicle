@@ -16,7 +16,7 @@ export function makePerson(name, tint, key = name) {
   const w = {}, B = {}; for (const b of data.bones) { w[b] = b.endsWith('L') ? V(at[b.slice(0, -1) + 'R'], -1) : V(at[b]); B[b] = new THREE.Bone(); } const g = new THREE.Group(), root = B.hips; for (const b of data.bones) { if (par[b]) { B[b].position.copy(w[b]).sub(w[par[b]]); B[par[b]].add(B[b]); } else B[b].position.copy(w[b]); }
   const lod = geos(name, tint, key).map(x => { const m = new THREE.SkinnedMesh(x, personMat); m.castShadow = m.receiveShadow = true; g.add(m); return m; }); g.add(root); g.updateMatrixWorld(true); const sk = new THREE.Skeleton(data.bones.map(b => B[b])); lod.forEach(m => m.bind(sk, new THREE.Matrix4())); lod[1].visible = false; const hy = root.position.y; let ph = Math.random() * 6, sw = 0, id = Math.random() * 9;
   // 팔은 벌린 자세로 빚었으니 내려 준다
-  const down = .36;
+  const down = .27;
   return { g, B, name, height: r.top / 1000, far(f) { lod[0].visible = !f; lod[1].visible = f; }, pose: 'idle',
     update(dt, speed = 0, t = 0, wind = 0, look = 0) {
       ph += speed * dt * (1.75 / (r.H[2] / 880)); sw += (Math.min(1, speed / 2.6) - sw) * Math.min(1, dt * 8); const run = Math.min(1, Math.max(0, speed - 4.5) / 3.5), am = sw * (.5 + .38 * run), s = Math.sin(ph), k = Math.cos(ph), br = Math.sin(t * 1.5 + id), P = this.pose, W = 1 - sw;
