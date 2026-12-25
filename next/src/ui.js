@@ -1,5 +1,5 @@
 // 화면 조각: 하루 전기 그래프, 결과지, 섬 잇기
-import { TYPES, REGIONS, SAMPLE } from './regions.js';
+import { TYPES } from './regions.js';
 export const $ = s => document.querySelector(s);
 export const COL = { ...Object.fromEntries(Object.entries(TYPES).map(([k, v]) => [k, v.col])), store: '#c9a2f5' }, NAME = { wind: '풍력', solar: '태양광', hydro: '수력', tidal: '조류', geo: '지열', biogas: '바이오가스', store: '저장한 전기' }, ORDER = ['geo', 'hydro', 'tidal', 'wind', 'solar', 'biogas', 'store'];
 export const hm = h => { const a = Math.floor(h) % 24, n = a % 12 || 12; return `${a < 6 ? '새벽' : a < 12 ? '아침' : a === 12 ? '낮' : a < 18 ? '오후' : a < 21 ? '저녁' : '밤'} ${n}시`; };
@@ -20,13 +20,3 @@ export function chart(cv, rows, needAt, now = 24, small) {
 export const bars = kwh => { const e = ORDER.filter(k => kwh[k] > 5), m = Math.max(...e.map(k => kwh[k]), 1); return `<div class="kv">${e.map(k => `<span>${NAME[k]}</span><i style="width:${Math.max(1, kwh[k] / m * 100)}%;background:${COL[k]}"></i><b>${Math.round(kwh[k]).toLocaleString()} kWh</b>`).join('')}</div>`; };
 // 정전 구간을 이어 붙인다
 export function dark(log) { const out = []; let a = null; log.forEach((q, i) => { const off = q.sup < q.need * .97; if (off && a === null) a = q.h; if ((!off || i === log.length - 1) && a !== null) { if (q.h - a > .3) out.push([a, q.h]); a = null; } }); return out; }
-// 이은 마을끼리 남는 전기를 나눈다. 적게 모자란 마을부터 채우고, 더 보낼 것이 없으면 그 마을만 꺼진다
-export function share(T, on) {
-  const st = T.map(t => t.need.map((v, h) => t.sum[h] >= v * .97 ? 1 : 0)), sent = Array(24).fill(0);
-  for (let h = 0; h < 24; h++) { const L = T.map((t, i) => i).filter(i => on.has(i)); let pool = L.reduce((a, i) => a + Math.max(0, T[i].sum[h] - T[i].need[h]), 0); for (const i of L.filter(i => !st[i][h]).sort((a, b) => T[a].need[h] - T[a].sum[h] - T[b].need[h] + T[b].sum[h])) { const d = T[i].need[h] * .97 - T[i].sum[h]; if (d > pool) break; pool -= d; sent[h] += d; st[i][h] = 2; } }
-  return { st, sent: sent.reduce((a, b) => a + b, 0) };
-}
-export function linkPage(el, saves, onBack) {
-  const T = REGIONS.map(r => ({ name: r.name, own: !!saves[r.id], ...(saves[r.id]?.last || SAMPLE[r.id]) })), on = new Set(), lit = a => a.flat().filter(Boolean).length, base = lit(share(T, on).st);
-  const draw = () => { const { st, sent } = share(T, on), now = lit(st), left = st.flat().filter(v => !v).length; el.innerHTML = `<h2>네 마을을 전선으로 잇는다면</h2><p>마을마다 가장 힘들었던 날을 같은 날이라고 치고 나란히 놓았다. 저장소와 전선에서 새는 전기는 빼고 견준다. 한 칸은 한 시간이다.</p><div class="link">${T.map((t, i) => `<button class="wire" data-i="${i}" aria-pressed="${on.has(i)}">${t.name}${t.own ? '' : '<small>본보기 시설</small>'}</button><div class="cells">${st[i].map(v => `<i class="${v === 2 ? 'got' : v ? 'on' : ''}"></i>`).join('')}</div><b>${st[i].filter(Boolean).length}시간</b>`).join('')}</div><p class="key"><i class="on"></i>제힘으로 켠 시간<i class="got"></i>이웃 마을 전기로 켠 시간<i></i>꺼진 시간</p><p class="big">${on.size < 2 ? '이을 마을의 이름을 눌러 보자. 어느 마을이 언제 남고, 언제 모자랄까?' : `${on.size}개 마을을 이었다. 불 켜진 시간이 모두 ${base}시간에서 ${now}시간이 되었고, 이웃에게 보낸 전기는 ${Math.round(sent).toLocaleString()} kWh다.${on.size === 4 ? left ? ` 그래도 ${left}시간은 꺼져 있다. 네 마을이 한꺼번에 모자라면 나눌 전기가 없다.` : ' 바람, 해, 물, 땅속 열은 한꺼번에 쉬지 않았다.' : now === base ? ' 이 마을들은 같은 시간에 함께 모자랐다. 다른 마을을 이어 보자.' : ' 다른 마을도 이으면 어떻게 될까?'}`}</p>${on.size === 4 ? '<p class="big">우리가 사는 곳에는 어떤 힘이 있을까? 누구와 이어지면 좋을까?</p>' : ''}<div class="btns"><button class="${on.size === 4 ? 'go' : 'txt'}" id="bk">섬 지도로 돌아가기</button></div>`; $('#bk').onclick = onBack; el.querySelectorAll('.wire').forEach(b => b.onclick = () => { const i = +b.dataset.i; on.has(i) ? on.delete(i) : on.add(i); draw(); el.querySelector(`[data-i="${i}"]`).focus(); }); }; draw();
-}

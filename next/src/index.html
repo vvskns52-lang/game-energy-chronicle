@@ -130,11 +130,16 @@ canvas:not(#gl canvas){display:block;width:100%;min-width:0;background-color:#15
 #note{display:grid;place-items:center;z-index:5}
 #note.scan{place-items:end center;background:none;padding-bottom:2vh}#note.scan .nb{width:min(820px,100%);gap:8px;padding:14px 22px 16px}body:has(#note.scan:not([hidden])) #hud{visibility:hidden}
 .sc{display:grid;grid-template-columns:auto 1fr minmax(13em,auto);gap:14px;align-items:center;font-weight:700;font-variant-numeric:tabular-nums}.sc input:focus-visible{outline:2px solid var(--accent);outline-offset:0;box-shadow:none}.sc input{width:100%;height:44px;accent-color:var(--accent);cursor:pointer;touch-action:none}
-.wire{border:2px solid var(--dim);border-radius:3px 9px 3px 3px;padding:6px 12px;text-align:left}.wire small{display:block;font-size:14px;font-weight:600}.wire[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
 .key{font-weight:600}.key i{display:inline-block;width:15px;height:15px;margin:0 6px 0 16px;background:#d4d9d1;vertical-align:-2px}.key i:first-child{margin-left:0}.key .on{background:var(--accent)}.cells .got,.key .got{background:#f0a63c}body:has(.hi) #note{background:#0e242459}.nb .go:focus-visible{outline-width:2px;box-shadow:0 3px 0 #142c29}
 .nb{width:min(680px,100%);max-height:94vh;overflow:auto}
 .nb>*{flex-shrink:0}.nb canvas{height:158px}.nb h2{font-size:clamp(24px,2.4vw,32px)}
 .opts .ghost{flex:1 1 auto}.help{display:grid;grid-template-columns:max-content 1fr;gap:12px 18px}.help b{font-size:17px}
+#hud .tag{transition:opacity .15s}.picking #hud .tag{pointer-events:none;opacity:.55}
+/* 섬 잇기 */
+.isle{position:relative;width:min(100%,86vh);align-self:center;aspect-ratio:16/9;background:#264c54 var(--island) center/100% 100%;border-radius:3px;overflow:hidden}
+.isle svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.isle path{fill:none;stroke:#fff2c4;stroke-width:8;opacity:.75}.isle path.on{stroke:#ffcf5c;opacity:1;stroke-dasharray:26 18;animation:run 1s linear infinite}@keyframes run{to{stroke-dashoffset:-44}}
+.vil{position:absolute;transform:translate(-50%,-50%);background:#24312ef2;color:#d8ded4;padding:5px 11px;border-radius:4px;text-align:center;line-height:1.25;border:3px solid #55625b}.vil b{display:block;font:700 18px G,serif}.vil span{font-size:14px;white-space:nowrap}.vil.lit{background:#fff3cf;color:#23352f;border-color:#ffb647}.vil.from{outline:4px solid #fff}
+.lhr{display:grid;grid-template-columns:7em 1fr;align-items:center;font-size:19px}.lhr input{width:100%;height:44px;accent-color:var(--accent)}.link small{display:block;font-size:14px;color:var(--dim)}.cells i.at{outline:3px solid #c9583f}
 @media(max-width:1100px){
  #hud{--left:290px;--right:200px;gap:12px}
  #rt{font-size:14px;gap:2px}#rt b{font-size:18px}#heading{max-width:calc(100% - 445px)}
@@ -181,7 +186,7 @@ canvas:not(#gl canvas){display:block;width:100%;min-width:0;background-color:#15
 <div id="dial" class="sh"><svg viewBox="0 0 120 92" aria-hidden="true"><path d="M10.8 68.7A50 50 0 1 1 109.2 68.7" fill="none" stroke="currentColor" stroke-opacity=".5" stroke-width="2"/><path d="M14 68A47 47 0 1 1 106 68" fill="none" stroke="currentColor" stroke-width="6" stroke-dasharray="1.6 6.6"/><path id="red" d="M105.3 38.9A50 50 0 0 1 109.2 68.7" fill="none" stroke="#ff7a55" stroke-width="5" opacity="0"/><g id="hand"><path d="M60 14l3 26h-6z" fill="#b5361b"/></g></svg><div id="read"><span id="ms">0.0</span><small> m/s</small></div><div id="lab">여기 부는 바람</div></div><div id="stick"><b></b></div>
 <div id="talk" hidden><img alt=""><div><b></b><p></p><span>눌러서 계속</span></div></div>
 <div id="build" hidden><div id="sel" hidden></div><div id="ov"><h3>조사 지도</h3><div id="tabs"></div><div id="leg"></div><div id="legt"><span></span><span></span></div><div id="rv"></div></div><div id="shop"><div id="cards"></div><div id="side"><button class="go" id="putb" hidden>여기에 세우기</button><button class="ghost" id="walk">걸어서 살펴보기</button><button class="go" id="day">하루 보내기</button></div></div></div>
-<div id="run" hidden><div id="rb" class="sh"><div id="clock"></div><div id="mix"></div><div class="btns"><button class="act" id="fix" hidden><kbd>E</kbd><span></span></button><button class="act" id="brk" hidden><kbd>E</kbd><span></span></button><button class="act" id="ask"><kbd>Q</kbd><span></span></button><button class="ghost" id="fast">빨리 보기</button></div></div><canvas id="ch"></canvas></div></div>
+<div id="run" hidden><div id="rb" class="sh"><div id="clock"></div><div id="mix"></div><div class="btns"><button class="act" id="fix" hidden><kbd>E</kbd><span></span></button><button class="act" id="brk" hidden><kbd>R</kbd><span></span></button><button class="act" id="ask"><kbd>Q</kbd><span></span></button><button class="act" id="keep" hidden><kbd>1</kbd><span></span></button><button class="act" id="gas" hidden><kbd>2</kbd><span></span></button><button class="ghost" id="fast">빨리 보기</button></div></div><canvas id="ch"></canvas></div></div>
 <div id="note" hidden><div class="nb"></div></div><div id="rep" class="page" hidden><div class="in"></div></div>
 <div id="fail" hidden>이 화면에서는 3D를 켤 수 없어요.<br>크롬이나 엣지에서 다시 열어 주세요.</div><div id="load">섬에 다가가는 중</div>
 <script>/*JS*/</script></body></html>
