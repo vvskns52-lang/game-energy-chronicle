@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { REG, riverX, riverY } from './land.js';
 import { U } from './env.js';
-const NOISE = 'float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}float fb2(vec2 p){return n2(p)*.6+n2(p*2.3+5.)*.4;}';
+export const NOISE = 'float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}float fb2(vec2 p){return n2(p)*.6+n2(p*2.3+5.)*.4;}';
 const LIT = 'vec3 lit(float k){vec3 a=(hor+mid)*.5+sunCol*.10,b=vec3(.30,.55,.62)*(.35+length(hor)*.55);return mix(b,a,k);}';
 const sh = (u, vs, fs, side = THREE.DoubleSide) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side, uniforms: { t: U.t, hor: U.hor, mid: U.mid, sunCol: U.sunCol, ...u }, vertexShader: 'varying vec2 v;varying vec3 w;' + vs, fragmentShader: 'varying vec2 v;varying vec3 w;uniform float t;uniform vec3 hor,mid,sunCol;' + NOISE + LIT + fs });
 const flat = 'void main(){v=uv*2.-1.;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}';
