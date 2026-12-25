@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>불 켜는 섬</title><style>/*FONT*/
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>온섬</title><style>/*FONT*/
 :root{--ink:#203632;--paper:#fffbed;--deep:#142e2c;--accent:#11635e;--light:#a9e3d5;--amber:var(--accent);--dim:#465952;--shadow:0 3px 0 #132b2940,0 6px 18px #10241f30}
 [data-region=coast],.reg[data-i="0"]{--accent:#086269;--light:#a5e7e2}
 [data-region=valley],.reg[data-i="1"]{--accent:#305f37;--light:#c1e8a4}
@@ -20,6 +20,7 @@ button:disabled{cursor:default}
 button:enabled:active{translate:0 2px}
 #title{display:flex;flex-direction:column;justify-content:flex-end;padding:6vw;color:var(--paper);background:linear-gradient(75deg,#0e2627f7,#0e2627cd 40%,transparent 76%)}
 h1{font:700 min(8.6vw,15vh)/1.05 G,serif;letter-spacing:-.055em;text-shadow:0 4px #132d2c}
+h1 span{color:#ffd27a;text-shadow:0 4px #132d2c,0 0 44px #ffb347b0}
 #title p{font-size:clamp(17px,1.7vw,22px);max-width:22em;margin:3vh 0 4vh;text-shadow:0 2px 3px #0c211f}
 #start{background:#ffe2a2;color:#213630;font-size:20px;padding:14px 26px;box-shadow:0 4px #98502b}
 #start:after{content:"";width:11px;height:11px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg);margin-left:14px}
@@ -179,7 +180,7 @@ canvas:not(#gl canvas){display:block;width:100%;min-width:0;background-color:#15
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important}}
 
 </style></head><body><div id="gl"></div>
-<div id="title"><h1>불 켜는 섬</h1><p>불이 꺼진 섬에 네 마을이 남았다. 바람과 물, 햇빛과 땅속 열로 하루 24시간 불을 지켜라.</p><button class="go" id="start">섬으로 들어가기</button></div>
+<div id="title"><h1><span>온</span>섬</h1><p>불이 꺼진 온섬에 네 마을이 남았다. 바람과 물, 햇빛과 땅속 열로 하루 24시간 불을 지켜라.</p><button class="go" id="start">섬으로 들어가기</button></div>
 <div id="map" class="page" hidden><div class="in"><h2>네 마을의 불이 꺼져 있다</h2><div id="regs"></div><div class="btns"><button class="go" id="linkb" hidden>네 마을을 전선으로 잇기</button><button class="txt" id="len"></button><button class="txt" id="all">네 지역 모두 열기</button><button class="txt" id="wipe">처음부터 다시 하기</button><button class="txt snd"></button></div></div></div>
 <div id="hud" hidden><div id="tags"></div><div id="top" class="sh"><div id="heading"><div id="goal"></div><div id="sub"></div></div><ol id="todo"></ol></div><div id="rt" class="sh"><span id="shn" hidden></span><span id="mon"></span><button class="txt snd"></button><button class="txt" id="helpb">도움말</button><button class="txt" id="out">섬 지도</button></div><div id="say" class="sh" role="status"></div>
 <div id="acts"><button class="act" id="act" hidden><kbd>E</kbd><span></span></button><button class="act" id="jump"><kbd>Space</kbd><span>뛰어오르기</span></button><button class="act" id="mapb"><kbd>Tab</kbd><span>시설 세우러 가기</span></button></div>
