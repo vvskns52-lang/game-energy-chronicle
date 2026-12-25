@@ -1,26 +1,48 @@
 // 놀이 내용: 조사 지점, 시설 맞추기, 하루 중 고장, 주민 부탁, 처음 하는 사람을 위한 안내
 import * as Sim from './sim.js';
-const T4 = ['새벽 1시쯤', '아침 7시쯤', '낮 1시쯤', '저녁 7시쯤'], NIGHT = ['줄어든다', '낮과 똑같다', '늘어난다'];
-const wind = m => h => m.wind * Sim.windK(h, {}), tide = m => h => m.tide * Sim.tideK(h), flat = k => m => () => m[k], sun = (m, x, z) => { const a = Sim.sunSite(x, z); return h => { const i = Math.floor(h) % 24, f = h - Math.floor(h); return (a[i] * (1 - f) + a[(i + 1) % 24] * f) * 10; }; };
-// at: 말뚝이 선 곳, m: 재는 곳(없으면 말뚝 자리), f: 하루 값, q·o·a: 예상 물음과 보기와 답, t: 기록한 뒤 읽는 글
+const wind = m => h => m.wind * Sim.windK(h, {}), tide = m => h => m.tide * Sim.tideK(h), sun = (m, x, z) => { const a = Sim.sunSite(x, z); return h => { const i = Math.floor(h) % 24, f = h - Math.floor(h); return (a[i] * (1 - f) + a[(i + 1) % 24] * f) * 10; }; };
+// at: 말뚝이 선 곳, m: 재는 곳(없으면 말뚝 자리), k: 재는 것, by: 재는 방법(없으면 하루를 돌려 본다), h: 재기 전에 읽는 글, t: 다 잰 뒤 읽는 글
 export const SURVEY = {
   coast: [
-    { n: '마을 들머리', at: [12, 47], k: 'wind', f: wind, u: '초속 m', q: '바람은 하루 가운데 언제 가장 셀까?', o: T4, a: 0, t: '여기서는 밤바람도 세지 않다. 능선에 올라가면 얼마나 달라질까?' },
-    { n: '동쪽 능선', at: [45, -43], k: 'wind', f: wind, u: '초속 m', q: '능선 바람은 마을 들머리의 몇 배쯤일까?', o: ['비슷하다', '두 배 반쯤', '열 배쯤'], a: 1, t: '바람이 두 배 세지면 만들 수 있는 전기는 여덟 배쯤 된다(발전기가 낼 수 있는 가장 큰 힘에 이를 때까지). 그래서 자리가 중요하다.' },
-    { n: '물살 센 곶', at: [-46, -48], m: [-74, -56], k: 'tide', f: tide, u: '초속 m', q: '바닷물은 하루에 몇 번 빨라질까?', o: ['한 번', '두 번', '네 번'], a: 2, t: '밀물 때 두 번, 썰물 때 두 번 빨라진다. 사이사이에는 물이 멈춘다. 멈춘 동안은 무엇으로 불을 켤까?' }],
+    { n: '마을 들머리', at: [12, 47], k: 'wind', f: wind, h: '막대를 끌어 하루를 돌려 보자. 바람은 언제 세지고 언제 잦아들까?', t: '바람은 새벽 1시쯤 가장 세고 낮에 약해진다. 여기서는 밤바람도 세지 않다. 능선에 올라가면 얼마나 달라질까?' },
+    { n: '동쪽 능선', at: [45, -43], k: 'wind', f: wind, h: '같은 바람이 능선에서는 얼마나 셀까? 하루를 돌려 가며 재 보자.', t: '바람이 두 배 세지면 만들 수 있는 전기는 여덟 배쯤 된다(발전기가 낼 수 있는 가장 큰 힘에 이를 때까지). 그래서 자리가 중요하다.' },
+    { n: '물살 센 곶', at: [-46, -48], m: [-74, -56], k: 'tide', f: tide, h: '바다를 보면서 하루를 돌려 보자. 물살이 몇 번 빨라지고 몇 번 멈출까?', t: '밀물 때 두 번, 썰물 때 두 번 빨라진다. 사이사이에는 물이 멈춘다. 멈춘 동안은 무엇으로 불을 켤까?' }],
   valley: [
-    { n: '아래 폭포', at: [13, -38], m: [32, -52], k: 'water', f: flat('water'), u: '떨어지는 높이 m', q: '밤이 되면 물의 힘은 어떻게 될까?', o: NIGHT, a: 1, t: '물은 밤낮을 가리지 않고 떨어진다. 다만 가뭄이 들면 흐르는 양이 줄어든다.' },
-    { n: '위 폭포', at: [9, -94], m: [32, -104], k: 'water', f: flat('water'), u: '떨어지는 높이 m', q: '아래 폭포와 견주면 물이 떨어지는 높이는 어떨까?', o: ['훨씬 낮다', '훨씬 높다', '거의 같다'], a: 0, t: '같은 물이라도 낮은 데서 떨어지면 만드는 전기가 적다. 두 곳의 높이를 견주어 보자.' },
-    { n: '산 중턱 평지', at: [-52, -56], m: [-66, -58], k: 'high', f: flat('high'), u: '마을보다 높은 정도 m', q: '이 높이를 전기에 어떻게 쓸 수 있을까?', o: ['바람을 모은다', '물을 올려 두었다가 떨어뜨린다', '햇빛을 모은다'], a: 1, t: '남는 전기로 물을 퍼 올려 두면, 모자랄 때 떨어뜨려 다시 전기를 만들 수 있다. 이런 방법을 양수라고 한다.' }],
+    { n: '아래 폭포', at: [13, -38], m: [32, -52], k: 'water', by: 'drop', h: '폭포 위에서 줄자를 내려 보자. 물은 얼마나 높은 데서 떨어질까?', t: '1초에 물 8.5톤이 이 높이에서 떨어진다. 밤에도 똑같이 떨어지지만, 가뭄이 들면 흐르는 물이 절반으로 준다.' },
+    { n: '위 폭포', at: [9, -94], m: [32, -104], k: 'water', by: 'drop', h: '여기서도 줄자를 내려 보자. 아래 폭포와 견주면 어떨까?', t: '두 폭포에는 같은 양의 물이 흐른다. 같은 물이라도 낮은 데서 떨어지면 만드는 전기가 적다.' },
+    { n: '산 중턱 평지', at: [-52, -56], m: [-66, -58], k: 'high', by: 'drop', h: '여기서 마을까지 줄자를 내려 보자. 이 높이를 어디에 쓸 수 있을까?', t: '남는 전기로 물을 여기까지 퍼 올려 두면, 모자랄 때 떨어뜨려 다시 전기를 만들 수 있다. 이런 방법을 양수라고 한다.' }],
   plain: [
-    { n: '북쪽 돌밭', at: [22, -57], k: 'sun', f: (m, x, z) => sun(m, x, z), u: '햇빛 세기 ', q: '햇빛은 언제 가장 셀까?', o: T4, a: 2, t: '해가 높이 뜬 한낮에 가장 세고, 저녁부터 아침까지는 하나도 없다. 마을은 저녁에 전기를 가장 많이 쓴다.' },
-    { n: '소 축사', at: [45, -43], k: 'gas', f: () => () => 700, u: '가스로 낼 수 있는 전기 kW', q: '거름에서 나온 가스는 언제 태울 수 있을까?', o: ['해가 있을 때만', '바람 불 때만', '아무 때나'], a: 2, t: '아무 때나 태울 수 있지만, 하루에 모이는 소 삼천 마리 거름만큼만 쓸 수 있다. 한 기는 열두 시간쯤 돌리면 바닥난다.' },
-    { n: '마을 앞 들', at: [-20, 32], k: 'wind', f: wind, u: '초속 m', q: '바람 곶 능선의 바람은 초속 12미터쯤이었다. 이 들은 어떨까?', o: ['훨씬 약하다', '비슷하다', '훨씬 세다'], a: 0, t: '여기 바람은 능선의 절반도 안 된다. 풍력 발전기를 세우면 얼마나 돌까?' }],
+    { n: '북쪽 돌밭', at: [22, -57], k: 'sun', f: sun, h: '해를 하늘에서 직접 옮겨 보자. 햇빛은 언제 세고, 언제 사라질까?', t: '해가 높이 뜬 한낮에 가장 세고, 저녁부터 아침까지는 하나도 없다. 마을은 저녁에 전기를 가장 많이 쓴다.' },
+    { n: '소 축사', at: [45, -43], k: 'gas', by: 'gas', h: '하루 동안 모인 거름 가스로 발전기 한 기를 돌려 보자. 몇 시간이나 버틸까?', t: '해나 바람과 달리 아무 때나 태울 수 있다. 하지만 하루에 모이는 소 삼천 마리 거름만큼만 쓸 수 있다. 가장 모자란 때를 골라 써야 한다.' },
+    { n: '마을 앞 들', at: [-20, 32], k: 'wind', f: wind, h: '이 들에도 바람 곶 능선처럼 센 바람이 불까? 하루를 돌려 가며 재 보자.', t: '바람 곶 능선의 바람은 초속 12미터쯤이었다. 여기 바람은 그 절반도 안 된다. 풍력 발전기를 세우면 얼마나 돌까?' }],
   volcano: [
-    { n: '서쪽 김 나는 땅', at: [-43, -28], m: [-50, -30], k: 'heat', f: flat('heat'), u: '땅속 온도 도', q: '밤에 눈이 내리면 땅속 온도는 어떻게 될까?', o: NIGHT, a: 1, t: '땅 위가 아무리 추워도 땅속 열은 그대로다. 밤에도, 눈이 와도 같은 전기를 낼 수 있다.' },
-    { n: '온천 옆', at: [32, -40], k: 'heat', f: flat('heat'), u: '땅속 온도 도', q: '여기서 뜨거운 물을 뽑아 쓰면 온천은 어떻게 될까?', o: ['더 뜨거워진다', '아무 일 없다', '식을 수 있다'], a: 2, t: '이곳은 온천과 같은 물을 나눠 쓴다. 뜨거운 자리라고 해서 다 좋은 자리는 아니다.' },
-    { n: '마을 앞 눈밭', at: [5, 42], k: 'sun', f: (m, x, z) => sun(m, x, z), u: '햇빛 세기 ', q: '겨울 해는 하루에 몇 시간쯤 떠 있을까?', o: ['일곱 시간쯤', '열두 시간쯤', '열일곱 시간쯤'], a: 0, t: '해가 짧고 낮게 뜬다. 낮은 해를 똑바로 보게 하려면 태양광 패널을 가파르게 기울여야 한다.' }],
+    { n: '서쪽 김 나는 땅', at: [-43, -28], m: [-50, -30], k: 'heat', by: 'probe', h: '땅속으로 온도계를 넣어 보자. 깊이 들어갈수록 어떻게 될까?', t: '땅 위가 아무리 추워도 땅속 열은 그대로다. 밤에도, 눈이 와도 같은 전기를 낼 수 있다. 깊이 팔수록 돈이 많이 든다.' },
+    { n: '온천 옆', at: [32, -40], k: 'heat', by: 'probe', h: '온천 옆 땅속도 뜨거울까? 온도계를 넣어 견주어 보자.', t: '이곳은 온천과 같은 물을 나눠 쓴다. 뜨거운 물을 많이 뽑으면 온천이 식을 수 있다. 뜨거운 자리라고 해서 다 좋은 자리는 아니다.' },
+    { n: '마을 앞 눈밭', at: [5, 42], k: 'sun', f: sun, h: '겨울 해를 하늘에서 옮겨 보자. 몇 시에 떠서 몇 시에 질까?', t: '해가 짧고 낮게 뜬다. 낮은 해를 똑바로 보게 하려면 태양광 패널을 가파르게 기울여야 한다.' }],
 };
+// 깃발에서 재는 도구: 막대를 움직인 만큼만 값이 드러난다
+const UNIT = { wind: ['바람', ' m/s', 1], tide: ['물살', ' m/s', 1], sun: ['햇빛 세기', '', 1], water: ['떨어지는 높이', ' m', 1], high: ['마을보다 높은 정도', ' m', 0], heat: ['땅속 온도', '도', 0], gas: ['남은 가스', ' kWh', 0] };
+export const show1 = (k, v) => Math.round(v * 10 ** UNIT[k][2]) / 10 ** UNIT[k][2] + UNIT[k][1];
+export const best = (q, m) => q.k === 'gas' ? '하루 8,400 kWh' : q.k === 'sun' ? '센 햇빛 ' + m.sun.toFixed(1) + '시간' : show1(q.k, q.k === 'wind' ? m.wind * Sim.windK(1, {}) : m[q.k]);
+export function tool(q, m, x, z, clock) {
+  const v = m[q.k];
+  if (q.by === 'drop') return { max: Math.ceil(v * 1.15), step: .1, name: '줄자 내리기', end: v, say: d => d >= v ? `바닥에 닿았다. ${show1(q.k, v)}` : `${d.toFixed(1)} m 내렸다` };
+  if (q.by === 'probe') return { max: 3, step: .05, name: '온도계 넣기', f: d => d < 1 ? (v - 50) * d : v + (d - 2) * 50, tick: [[0, '땅 위'], [1, '1 km'], [2, '2 km'], [3, '3 km']], say: d => `땅속 ${d.toFixed(1)} km, ${show1('heat', d < 1 ? (v - 50) * d : v + (d - 2) * 50)}` };
+  if (q.by === 'gas') return { max: 14, step: .25, name: '발전기 돌리기', f: h => Math.max(0, Sim.FUEL - Sim.BIO * h), tick: [[0, '0시간'], [4, '4시간'], [8, '8시간'], [12, '12시간']], say: h => h >= 12 ? '12시간 만에 가스가 바닥났다' : `${h.toFixed(1)}시간 돌렸다. 남은 가스 ${Math.round(Sim.FUEL - Sim.BIO * h).toLocaleString()} kWh` };
+  const f = q.f(m, x, z); return { max: 24, step: .25, name: '하루 돌리기', time: true, f: h => f(Math.min(23.99, h)), tick: [[0, '0시'], [6, '6시'], [12, '12시'], [18, '18시'], [24, '24시']], say: h => `${clock(Math.min(23.9, h))}, ${UNIT[q.k][0]} ${show1(q.k, f(Math.min(23.99, h)))}` };
+}
+// seen: 여기까지 재 봤다, other: 앞서 같은 것을 잰 곳들 [이름, 도구, 값]
+export function gauge(cv, q, T, at, seen, other = []) {
+  const r = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight; cv.width = W * r; cv.height = H * r; const c = cv.getContext('2d'); c.scale(r, r); c.font = '600 14px P, sans-serif'; const ink = '#f3ead9';
+  if (T.end !== undefined) { // 줄자: 같은 눈금으로 나란히 세운다
+    const all = [...other.map(o => [o[0], o[1].end, o[1].end]), [q.n, T.end, Math.min(at, T.end)]], mx = Math.max(...all.map(a => a[1])) * 1.12, top = 14, bot = H - 26, w = Math.min(150, (W - 20) / all.length), x0 = (W - w * all.length) / 2;
+    all.forEach(([n, full, d], i) => { const x = x0 + w * i, cx = x + w / 2, y = v => top + v / mx * (bot - top), me = i === all.length - 1, done = d >= full; c.fillStyle = '#6f7f79'; c.fillRect(x + 8, top - 5, w * .42 - 8, 5); if (done) { c.fillRect(x + 8, y(full), w - 16, 5); c.fillStyle = 'rgba(91,156,245,.45)'; c.fillRect(cx - 16, top, 10, y(full) - top); } c.strokeStyle = me ? '#ffc36b' : ink; c.lineWidth = 3; c.beginPath(); c.moveTo(cx, top - 3); c.lineTo(cx, y(d)); c.stroke(); for (let v = 0; v <= d; v += mx > 25 ? 5 : 1) { c.fillStyle = me ? '#ffc36b' : ink; c.fillRect(cx, y(v), 7, 1.5); } c.fillStyle = ink; c.textAlign = 'left'; if (d > 0) c.fillText(d.toFixed(1) + ' m', cx + 12, Math.max(top + 12, y(d) - 4)); c.textAlign = 'center'; c.fillText(n, cx, H - 6); }); return; }
+  const X = v => 8 + v / T.max * (W - 16); let mx = 0; for (const g of [T, ...other.map(o => o[1])]) for (let i = 0; i <= 96; i++) mx = Math.max(mx, g.f(i / 96 * T.max)); mx = mx * 1.22 || 1; const Y = v => H - 26 - v / mx * (H - 44), path = (g, to) => { c.beginPath(); for (let i = 0; i <= 192; i++) { const v = Math.min(to, i / 192 * T.max); i ? c.lineTo(X(v), Y(g.f(v))) : c.moveTo(X(0), Y(g.f(0))); } };
+  other.forEach(([n, g]) => { path(g, T.max); c.strokeStyle = 'rgba(243,234,217,.55)'; c.lineWidth = 2; c.setLineDash([5, 5]); c.stroke(); c.setLineDash([]); c.fillStyle = ink; c.textAlign = 'right'; c.fillText(n, W - 10, Y(g.f(T.max)) - 7); });
+  path(T, seen); c.strokeStyle = '#ffc36b'; c.lineWidth = 3; c.stroke(); c.lineTo(X(seen), Y(0)); c.lineTo(X(0), Y(0)); c.fillStyle = 'rgba(255,195,107,.28)'; c.fill();
+  c.fillStyle = 'rgba(243,234,217,.35)'; c.fillRect(8, Y(0), W - 16, 1); c.fillStyle = ink; for (const [v, t] of T.tick) { c.textAlign = v === 0 ? 'left' : v === T.max ? 'right' : 'center'; c.fillText(t, X(v), H - 7); }
+  if (at >= 0) { c.beginPath(); c.arc(X(at), Y(T.f(at)), 7, 0, 7); c.fillStyle = '#fff'; c.fill(); }
+}
 // 세운 뒤에 직접 맞추는 것
 export const TUNE = {
   wind: { l: '기둥 높이', min: 40, max: 100, st: 10, u: 'm', cost: v => (v - 60) * .15, t: '높을수록 바람이 세지만 돈이 더 든다.' },
@@ -54,7 +76,7 @@ export const COACH = {
   dark: ['전기가 모자란다', '전기를 아껴 써 달라고 부탁하면 두 시간 반 동안 마을이 쓰는 전기가 5분의 1쯤 줄어든다. 하루에 두 번까지 할 수 있다. 언제 쓰는 것이 좋을까?', '#ask'],
   trouble: ['고장이 났다', '느낌표가 뜬 시설은 고칠 때까지 전기를 만들지 못한다. 느낌표를 누르거나 고치기 단추를 누르면 다시 돌아간다.', '#fix'],
 };
-export const HELP = touch => `<h2>어떻게 하는 놀이일까?</h2><div class="help"><b>목표</b><p>불 꺼진 마을에 발전 시설을 세워 사흘 동안 불을 지킨다. 마을마다 센 힘이 다르다.</p><b>조사하기</b><p>${touch ? '왼쪽 원으로 걷고 화면을 밀어 둘러본다.' : 'WASD로 걷고 마우스를 끌어 둘러본다. Shift는 달리기, E는 말 걸기와 기록하기, Space는 뛰어오르기다. 뛰면서 Space를 누르고 있으면 날개가 펴진다.'} 깃발이 선 곳에서 하루 변화를 기록하면 조사비 2억 원을 받는다.</p><b>세우기</b><p>조사 지도를 보고 자리를 고른 뒤 높이, 기울기, 깊이를 맞춘다. 마을 사람이 불편해하면 지원금이 줄어든다.</p><b>하루 보내기</b><p>고장이 나면 바로 고치고, 모자랄 것 같으면 전기를 아껴 달라고 부탁한다. 날마다 날씨가 달라진다.</p></div><div class="btns"><button class="go">알겠어요</button></div>`;
+export const HELP = touch => `<h2>어떻게 하는 놀이일까?</h2><div class="help"><b>목표</b><p>불 꺼진 마을에 발전 시설을 세워 며칠 동안 불을 지킨다. 마을마다 센 힘이 다르다.</p><b>조사하기</b><p>${touch ? '왼쪽 원으로 걷고 화면을 밀어 둘러본다.' : 'WASD로 걷고 마우스를 끌어 둘러본다. Shift는 달리기, E는 말 걸기와 기록하기, Space는 뛰어오르기다. 뛰면서 Space를 누르고 있으면 날개가 펴진다.'} 깃발이 선 곳에서 바람, 해, 물, 땅속을 직접 재면 조사비 2억 원을 받는다. 잰 값은 시설을 세울 때 땅 위에 다시 뜬다.</p><b>세우기</b><p>조사 지도를 보고 자리를 고른 뒤 높이, 기울기, 깊이를 맞춘다. 마을 사람이 불편해하면 지원금이 줄어든다.</p><b>하루 보내기</b><p>고장이 나면 바로 고치고, 모자랄 것 같으면 전기를 아껴 달라고 부탁한다. 날마다 날씨가 달라진다.</p><b>숫자 읽기</b><p>kW는 지금 이 순간 전기를 만들거나 쓰는 빠르기, kWh는 그렇게 모은 양이다. 100 kW로 두 시간 돌리면 200 kWh다. 값은 놀이에 맞게 단순하게 정했다.</p></div><div class="btns"><button class="go">알겠어요</button></div>`;
 // 하루 변화 그림
 export function curve(cv, f, unit, guess = null) {
   const r = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight; cv.width = W * r; cv.height = H * r; const c = cv.getContext('2d'); c.scale(r, r); let mx = 0; for (let h = 0; h <= 24; h += .1) mx = Math.max(mx, f(h)); mx = mx * 1.25 || 1; const X = h => 6 + h / 24 * (W - 12), Y = v => H - 28 - v / mx * (H - 56);

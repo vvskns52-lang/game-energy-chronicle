@@ -63,3 +63,17 @@ export function tick(D, list, dayN, day, dt) {
   else { const bios = list.filter(o => o.type === 'biogas' && !o.stuck), g = Math.min(left, bios.length * BIO, D.fuel / dt); if (g > 0) { row.by.biogas = g; D.fuel -= g * dt; sup += g; left -= g; bios.forEach(o => { o.kwh = (o.kwh || 0) + g * dt / bios.length; o.now = g / bios.length; }); } const t = Math.min(left, D.maxIn, D.soc / dt); if (t > 0) { row.store = t; D.soc -= t * dt; sup += t; } }
   row.sup = sup; row.soc = D.soc; row.sum = sum; D.need += need * dt; for (const k in row.by) D.kwh[k] = (D.kwh[k] || 0) + row.by[k] * dt; if (row.store) D.kwh.store = (D.kwh.store || 0) + row.store * dt; if (sup >= need * .97) D.lit += dt; D.log.push(row); D.h += dt; return row;
 }
+
+// 전기가 모자랐던 시각에 무슨 일이 있었나
+export function reasons(log, r, list, cap, clock, day) {
+  const out = [], has = t => list.some(o => o.type === t), top = k => Math.max(0, ...log.map(q => q.by[k] || 0)), now = k => r.by[k] || 0;
+  if (r.stuck) out.push('고장 난 시설이 멈춰 있었다.'); if (r.brake && has('wind')) out.push('풍력 발전기 날개를 멈춰 둔 때였다.'); if (list.some(o => o.broken)) out.push('날개가 부러진 풍력 발전기는 돌지 못했다.');
+  if (day.flow < 1 && has('hydro')) out.push('가뭄으로 냇물이 줄어 수력이 평소의 절반만 만들었다.'); if (day.calm && has('wind') && !r.brake) out.push('바람이 하루 종일 약해 풍력이 거의 돌지 못했다.');
+  if (has('solar') && now('solar') < 30) out.push(sunAt(r.h)[1] < .06 ? '해가 없어 태양광 발전이 멈췄다.' : '햇빛이 약해 태양광 발전이 거의 멈췄다.');
+  if (has('wind') && !day.calm && !r.brake && top('wind') > 0 && now('wind') < top('wind') * .5) out.push(`바람이 약해 풍력은 가장 셀 때의 ${Math.max(1, Math.round(now('wind') / top('wind') * 100))}%만 만들었다.`);
+  if (has('tidal') && now('tidal') < top('tidal') * .25) out.push('밀물과 썰물이 바뀌는 때라 물살이 멈췄다.');
+  if (has('biogas') && !now('biogas')) out.push('모아 둔 거름 가스를 다 써 버렸다.');
+  if (cap && r.soc < cap * .01) { let i = log.indexOf(r); while (i > 0 && log[i - 1].soc < cap * .01) i--; out.push(i ? `저장한 전기는 ${clock(log[i].h)}쯤 바닥났다.` : '저장소는 처음부터 비어 있었다.'); }
+  if (r.need > .9 * Math.max(...log.map(q => q.need))) out.push('마을이 하루 가운데 전기를 가장 많이 쓰는 때였다.');
+  return out.length ? out.slice(0, 4) : ['시설은 돌고 있었지만, 만든 전기가 마을이 쓰는 양에 못 미쳤다.'];
+}
