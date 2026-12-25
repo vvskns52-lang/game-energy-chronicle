@@ -4,9 +4,9 @@ import { TYPES } from './regions.js';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 // ── 해의 길: 동(+x) → 남(+z) → 서(-x) ──
 export function sunAt(h) { const el = REG.sunEl, half = el < 30 ? 3.7 : 6.4, k = (h - 12.3) / half, a = k * Math.PI / 2; const y = Math.cos(a) * Math.sin(el * Math.PI / 180); return [-Math.sin(a), y, Math.cos(a) * Math.cos(el * Math.PI / 180)]; }
-export function sunSite(x, z) {
+export function sunSite(x, z, tilt = 31) { const cT = .96 * Math.cos(tilt * Math.PI / 180), sT = .96 * Math.sin(tilt * Math.PI / 180);
   const y0 = hAt(x, z) + 1.5, out = []; const gx = (hAt(x + 2, z) - hAt(x - 2, z)) / 4, gz = (hAt(x, z + 2) - hAt(x, z - 2)) / 4;
-  for (let h = 0; h < 24; h++) { const [sx, sy, sz] = sunAt(h); let v = 0; if (sy > .03) { v = Math.min(1, Math.max(0, .82 * sy + .5 * sz + .12 * Math.abs(sx) - (gz * sz + gx * sx) * .8) * 1.02) * ss(.02, .2, sy); const hl = Math.hypot(sx, sz) || 1; for (let d = 8; d < 150; d *= 1.35) if (hAt(x + sx / hl * d, z + sz / hl * d) > y0 + sy / hl * d) { v *= .12; break; } } out.push(v); }
+  for (let h = 0; h < 24; h++) { const [sx, sy, sz] = sunAt(h); let v = 0; if (sy > .03) { v = Math.min(1, Math.max(0, cT * sy + sT * sz + .12 * Math.abs(sx) - (gz * sz + gx * sx) * .8) * 1.02) * ss(.02, .2, sy); const hl = Math.hypot(sx, sz) || 1; for (let d = 8; d < 150; d *= 1.35) if (hAt(x + sx / hl * d, z + sz / hl * d) > y0 + sy / hl * d) { v *= .12; break; } } out.push(v); }
   return out;
 }
 export const TIDE = [-74, -56], PIER = [-67, 6], SPRING = [27, -31], BARN = [38, -30];
@@ -22,13 +22,18 @@ export function why(type, x, z, all) {
   for (const o of all) if (Math.hypot(o.x - x, o.z - z) < (o.type === 'hydro' && type === 'hydro' ? 24 : ((o.foot || TYPES[o.type].foot) + TYPES[type].foot) * .85)) return '다른 시설과 너무 가깝다'; return '';
 }
 export const lineCost = (x, z) => Math.max(1, Math.round((Math.hypot(x, z) - 20) / 11));
-export function site(type, x, z) { if (type === 'hydro') x = riverX(z); return { type, x, z, m: measure(x, z), sun: type === 'solar' ? sunSite(x, z) : null, cost: TYPES[type].cost + lineCost(x, z), broken: false, brake: false, ladder: false }; }
+export function site(type, x, z) { if (type === 'hydro') x = riverX(z); return retune({ type, x, z, m: measure(x, z), cost: TYPES[type].cost + lineCost(x, z), broken: false, brake: false, ladder: false, tune: { wind: 60, solar: 15, tidal: 0, hydro: 90, geo: 2 }[type] }); }
+// 직접 맞춘 값(기둥 높이, 기울기, 방향, 물의 양, 깊이)을 발전량에 반영한다
+export function retune(o) { const v = o.tune; if (o.type === 'wind') o.vk = (v / 60) ** .16; if (o.type === 'solar') o.sun = sunSite(o.x, o.z, v); if (o.type === 'tidal') o.vk = Math.max(0, Math.cos((v - 35) * Math.PI / 180)); if (o.type === 'geo') o.heat = o.m.heat + (v - 2) * 50; return o; }
+export const windAt = o => o.m.wind * (o.vk || 1);
+export const extra = []; // 들어준 주민 부탁이 쓰는 전기
 // 주민의 반대
 export function objection(o) {
   const d = nearHome(o.x, o.z), id = REG.id;
   if (o.type === 'wind' && d < 40) return { k: 'noise', who: id === 'coast' ? 0 : id === 'valley' ? 1 : id === 'plain' ? 0 : 1, text: `날개 도는 소리에 잠을 못 자겠어. 우리 집에서 ${Math.round(d)}미터밖에 안 되잖아.` };
   if (o.type === 'tidal' && Math.hypot(o.x - PIER[0], o.z - PIER[1]) < 34) return { k: 'boat', who: 1, text: '배가 다니는 길 한가운데야. 이러면 바다에 못 나가.' };
   if (o.type === 'hydro' && !o.ladder) return { k: 'fish', who: 1, text: '둑이 물길을 막아서 산천어가 못 올라와. 물고기가 지나갈 길을 내 줘.' };
+  if (o.type === 'hydro' && o.tune > 90) return { k: 'dry', who: 1, text: '폭포 아래 냇물이 말라 버렸어. 물고기도 살 물은 남겨 둬야지.' };
   if (o.type === 'solar' && id === 'plain' && FIELD(o.x, o.z) > .5) return { k: 'rice', who: 0, text: '하필 논 위에 세웠나. 그늘진 벼는 여물지 않아.' };
   if (o.type === 'solar' && id === 'valley' && forest(o.x, o.z) > .35) return { k: 'tree', who: 0, text: '나무를 베어 낸 비탈은 큰비에 무너질 수 있어요. 다른 자리는 없을까요?' };
   if (o.type === 'biogas' && d < 38) return { k: 'smell', who: 1, text: '창문을 못 열겠어. 거름 냄새가 집 안까지 들어와.' };
@@ -38,22 +43,22 @@ export function objection(o) {
 export const windK = (h, day) => { const night = .5 + .5 * Math.cos((h - 1) / 24 * 6.283); let k = .80 + .32 * night; k += .035 * Math.sin(h * 2.3) + .03 * Math.sin(h * 5.1); if (day.calm) k *= day.calm; if (day.storm) { const [a, b] = day.storm; k = mix(k, 2.55, ss(a - 1.5, a + 1.3, h) * (1 - ss(b - 1, b + .5, h))); } return k; };
 export const tideK = h => Math.abs(Math.sin((h - 1.6) / 12.4 * 6.283));
 export const sunK = (h, day) => { let c = day.cloud ?? 1; if (REG.id === 'coast') c *= h < 10 ? .45 + .55 * ss(7, 10, h) : 1; return c; };
-export function demand(h, dayN, day) { const g = (m, s, a) => a * Math.exp(-((h - m) ** 2) / (2 * s * s)); let d = .43 + g(7.6, 1.2, .26) + g(13, 2.6, .14) + g(20.2, 2.1, .55) + g(-3.8, 2.1, .55); d *= REG.peak; if (dayN >= 1) d += REG.grow.add(h); return d * (day.dem || 1); }
+export function demand(h, dayN, day) { const g = (m, s, a) => a * Math.exp(-((h - m) ** 2) / (2 * s * s)); let d = .43 + g(7.6, 1.2, .26) + g(13, 2.6, .14) + g(20.2, 2.1, .55) + g(-3.8, 2.1, .55); d *= REG.peak; if (dayN >= 1) d += REG.grow.add(h); for (const e of extra) if (dayN >= e.day) d += e.f(h); return d * (day.dem || 1); }
 export function output(o, h, day) {
-  if (o.broken || o.brake) return 0; const lerp = a => { const i = Math.floor(h) % 24, f = h - Math.floor(h); return mix(a[i], a[(i + 1) % 24], f); };
+  if (o.broken || o.brake || o.stuck) return 0; const lerp = a => { const i = Math.floor(h) % 24, f = h - Math.floor(h); return mix(a[i], a[(i + 1) % 24], f); };
   switch (o.type) {
-    case 'wind': return powerKW(o.m.wind * windK(h, day)); case 'solar': return 1250 * lerp(o.sun) * sunK(h, day);
-    case 'hydro': return 9.8 * FLOW * (day.flow || 1) * o.m.water * .85; case 'tidal': { const v = o.m.tide * tideK(h); return v < .7 ? 0 : Math.min(1300, 1300 * (v / 2.9) ** 3); }
-    case 'geo': return 1500 * cl((o.m.heat - 90) / 110, 0, 1);
+    case 'wind': return powerKW(windAt(o) * windK(h, day)); case 'solar': return 1250 * lerp(o.sun) * sunK(h, day);
+    case 'hydro': return 9.8 * FLOW * (day.flow || 1) * o.m.water * .85 * o.tune / 100; case 'tidal': { const v = o.m.tide * o.vk * tideK(h); return v < .7 ? 0 : Math.min(1300, 1300 * (v / 2.9) ** 3); }
+    case 'geo': return 1500 * cl((o.heat - 90) / 110, 0, 1);
   } return 0;
 }
 export const capOf = o => o.type === 'battery' ? 3600 : o.type === 'pumped' ? Math.round(o.m.high * 190) : 0, effOf = o => o.type === 'battery' ? .92 : .78;
 export const FUEL = 8400, BIO = 700;
-export function newDay(list) { const st = list.filter(o => TYPES[o.type].store), cap = st.reduce((a, o) => a + capOf(o), 0); return { h: 0, cap, soc: cap * .35, fuel: list.some(o => o.type === 'biogas') ? FUEL : 0, log: [], lit: 0, kwh: {}, gen: {}, need: 0, wasted: 0, maxIn: st.reduce((a, o) => a + (o.type === 'battery' ? 1200 : 1500), 0), eff: st.length ? st.reduce((a, o) => a + effOf(o), 0) / st.length : 1 }; }
+export function newDay(list) { const st = list.filter(o => TYPES[o.type].store), cap = st.reduce((a, o) => a + capOf(o), 0); return { h: 0, cap, soc: cap * .35, cut: -1, fuel: list.some(o => o.type === 'biogas') ? FUEL : 0, log: [], lit: 0, kwh: {}, gen: {}, need: 0, wasted: 0, maxIn: st.reduce((a, o) => a + (o.type === 'battery' ? 1200 : 1500), 0), eff: st.length ? st.reduce((a, o) => a + effOf(o), 0) / st.length : 1 }; }
 export function tick(D, list, dayN, day, dt) {
-  const h = D.h, need = demand(h, dayN, day), by = {}; let sum = 0; for (const o of list) { const p = output(o, h, day); if (p > 0) { by[o.type] = (by[o.type] || 0) + p; sum += p; o.kwh = (o.kwh || 0) + p * dt; o.now = p; D.gen[o.type] = (D.gen[o.type] || 0) + p * dt / list.filter(q => q.type === o.type).length; } else o.now = 0; }
+  const h = D.h, need = demand(h, dayN, day) * (D.cut > h ? .8 : 1), by = {}; let sum = 0; for (const o of list) { const p = output(o, h, day); if (p > 0) { by[o.type] = (by[o.type] || 0) + p; sum += p; o.kwh = (o.kwh || 0) + p * dt; o.now = p; D.gen[o.type] = (D.gen[o.type] || 0) + p * dt / list.filter(q => q.type === o.type).length; } else o.now = 0; }
   let sup = Math.min(sum, need), left = need - sum; const row = { h, need, by: {}, store: 0, bio: 0 }; const f = sum > need ? need / sum : 1; for (const k in by) row.by[k] = by[k] * f;
   if (left < 0) { const put = Math.min(-left, D.maxIn, (D.cap - D.soc) / dt / D.eff); D.soc += put * dt * D.eff; D.wasted += (-left - put) * dt; row.put = put; }
-  else { const bios = list.filter(o => o.type === 'biogas'), g = Math.min(left, bios.length * BIO, D.fuel / dt); if (g > 0) { row.by.biogas = g; D.fuel -= g * dt; sup += g; left -= g; bios.forEach(o => { o.kwh = (o.kwh || 0) + g * dt / bios.length; o.now = g / bios.length; }); } const t = Math.min(left, D.maxIn, D.soc / dt); if (t > 0) { row.store = t; D.soc -= t * dt; sup += t; } }
+  else { const bios = list.filter(o => o.type === 'biogas' && !o.stuck), g = Math.min(left, bios.length * BIO, D.fuel / dt); if (g > 0) { row.by.biogas = g; D.fuel -= g * dt; sup += g; left -= g; bios.forEach(o => { o.kwh = (o.kwh || 0) + g * dt / bios.length; o.now = g / bios.length; }); } const t = Math.min(left, D.maxIn, D.soc / dt); if (t > 0) { row.store = t; D.soc -= t * dt; sup += t; } }
   row.sup = sup; row.soc = D.soc; row.sum = sum; D.need += need * dt; for (const k in row.by) D.kwh[k] = (D.kwh[k] || 0) + row.by[k] * dt; if (row.store) D.kwh.store = (D.kwh.store || 0) + row.store * dt; if (sup >= need * .97) D.lit += dt; D.log.push(row); D.h += dt; return row;
 }
