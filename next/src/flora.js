@@ -1,21 +1,21 @@
 // 땅·풀·나무·바위
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { WORLD, N, H, heightTex, hAt, slopeAt, forest, pathDist, noise, fbm, ss, landColor } from './land.js';
-import { U } from './env.js';
+import { REG, FIELD, heatAt, riverX, WORLD, N, H, heightTex, hAt, slopeAt, forest, pathDist, noise, fbm, ss, landColor } from './land.js';
+import { U, OV } from './env.js';
 const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; };
 let seed = 7; export const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const WINDGL = `uniform float t,gust;`;
 const bind = (m, extra, v, f) => { m.onBeforeCompile = s => { s.uniforms.t = U.t; s.uniforms.gust = U.gust; Object.assign(s.uniforms, extra || {}); v && (s.vertexShader = v(s.vertexShader)); f && (s.fragmentShader = f(s.fragmentShader)); }; return m; };
 
-export function makeLand(scene, Q) {
+export function makeLand(scene, Q) { seed = 7; const id = REG.id, snow = !!REG.snow;
   const g = new THREE.PlaneGeometry(WORLD, WORLD, N - 1, N - 1).rotateX(-Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, H[i]); g.computeVertexNormals();
-  const m = bind(new THREE.MeshStandardMaterial({ roughness: .96 }), { cT: { value: heightTex.c } },
+  const m = bind(new THREE.MeshStandardMaterial({ roughness: .96 }), { cT: { value: heightTex.c }, ovT: U.ovT, ovK: U.ovK },
     s => s.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;'),
-    s => s.replace('#include <common>', `#include <common>\nvarying vec3 vW;uniform sampler2D cT;float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}`)
+    s => s.replace('#include <common>', `#include <common>\nvarying vec3 vW;uniform sampler2D cT;${OV}float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}`)
       .replace('#include <map_fragment>', `vec2 q=(vW.xz/${WORLD}.*${N - 1}.+${N / 2}.)/${N}.;vec3 lc=texture2D(cT,q).rgb;float dn=n2(vW.xz*3.1)*.5+n2(vW.xz*9.)*.3+n2(vW.xz*.7)*.35;lc*=.72+.5*dn;
-        float wet=1.-smoothstep(.15,1.1,vW.y);lc*=1.-.42*wet;diffuseColor.rgb=lc;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.35,wet*.8);')
+        float wet=${id === 'coast' ? '1.-smoothstep(.15,1.1,vW.y)' : '0.'};lc*=1.-.42*wet;diffuseColor.rgb=lc;`)
+      .replace('#include <opaque_fragment>', 'outgoingLight=overlay(outgoingLight,vW);\n#include <opaque_fragment>').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.35,wet*.8);')
       .replace('#include <normal_fragment_maps>', `{float e=.12;vec2 w2=vW.xz*3.4;float b=n2(w2)+.5*n2(w2*2.7);vec3 nb=normalize(vec3(b-n2(w2+vec2(e,0.))-.5*n2((w2+vec2(e,0.))*2.7),.55,b-n2(w2+vec2(0.,e))-.5*n2((w2+vec2(0.,e))*2.7)));float dst=length(vViewPosition);normal=normalize(normal+(viewMatrix*vec4(nb.x,0.,nb.z,0.)).xyz*.9*exp(-dst*.03));}`));
   const land = new THREE.Mesh(g, m); land.receiveShadow = true; land.castShadow = Q.shadow; scene.add(land);
 
@@ -42,11 +42,11 @@ export function makeLand(scene, Q) {
       const u = R() * 2 - 1, a = R() * 6.283, q = Math.sqrt(1 - u * u), d = new THREE.Vector3(q * Math.cos(a), u, q * Math.sin(a)); if (d.y < -.55) d.y *= -.4; const k = new THREE.PlaneGeometry(sz, sz); k.rotateZ(R() * 6.28); k.lookAt(d.clone().add(new THREE.Vector3(R() - .5, R() - .5, R() - .5).multiplyScalar(1.3))); k.translate(bx + d.x * br, by + d.y * br * .85, bz + d.z * br);
       const nn = new THREE.Vector3(bx * .6 + d.x * br, (by - blobs[0][1]) * .6 + d.y * br + .5, bz * .6 + d.z * br).normalize(), na = k.attributes.normal; for (let v = 0; v < 4; v++) na.setXYZ(v, nn.x, nn.y, nn.z); const ao = .5 + .5 * ss(-1, .9, d.y), ca = new Float32Array(12).fill(ao * (.85 + R() * .3)); k.setAttribute('color', new THREE.BufferAttribute(ca, 3)); gs.push(k); } return mergeGeometries(gs); };
   const kinds = [
-    { leaf: canopy([[0, 4.3, 0, 1.75], [1.15, 3.7, .5, 1.25], [-1.05, 3.9, -.5, 1.3], [.1, 5.3, -.2, 1.15]], Q.leaf, 1.45), th: 3.6, tr: .2, cols: ['#5d7a33', '#6f8238', '#4a6b32'] },
-    { leaf: canopy([[0, 1.7, 0, .62], [0, 2.4, 0, .76], [0, 3.1, 0, .78], [0, 3.8, 0, .72], [0, 4.5, 0, .62], [0, 5.2, 0, .48], [0, 5.9, 0, .32], [0, 6.5, 0, .16]], Math.round(Q.leaf * .42), .95), th: 1.6, tr: .13, cols: ['#2f4d33', '#38573a'] }];
-  const spots = [[], []]; let guard = 0;
-  while (spots[0].length + spots[1].length < Q.trees && guard++ < 9000) { const x = R() * 210 - 80, z = R() * 220 - 120; if (R() > forest(x, z) && !(R() < .02 && Math.hypot(x, z) > 24 && pathDist(x, z) > 5)) continue; const y = hAt(x, z); if (y < 3 || slopeAt(x, z) > .7 || y > 24) continue; spots[noise(x * .07, z * .07 + 9) > .52 ? 0 : 1].push([x, y, z, .8 + R() * .65]); }
-  [[-17, 13], [16, 17], [-19, -9], [19, -5]].forEach(([x, z], i) => spots[i < 2 ? 0 : 1].push([x, hAt(x, z), z, 1.1]));
+    { leaf: canopy([[0, 4.3, 0, 1.75], [1.15, 3.7, .5, 1.25], [-1.05, 3.9, -.5, 1.3], [.1, 5.3, -.2, 1.15]], Q.leaf, 1.45), th: 3.6, tr: .2, cols: id === 'valley' ? ['#6f8a35', '#8a8a36', '#b08a35', '#567a36'] : ['#5d7a33', '#6f8238', '#4a6b32'] },
+    { leaf: canopy([[0, 1.7, 0, .62], [0, 2.4, 0, .76], [0, 3.1, 0, .78], [0, 3.8, 0, .72], [0, 4.5, 0, .62], [0, 5.2, 0, .48], [0, 5.9, 0, .32], [0, 6.5, 0, .16]], Math.round(Q.leaf * .42), .95), th: 1.6, tr: .13, cols: snow ? ['#7d958f', '#9fb1b0', '#5f7a70'] : ['#2f4d33', '#38573a'] }];
+  const FIELD_ON = (x, z) => id === 'plain' && FIELD(x, z) > .3 || id === 'volcano' && heatAt(x, z) > 95 || id === 'valley' && Math.abs(x - riverX(z)) < 7; const spots = [[], []]; let guard = 0;
+  while (spots[0].length + spots[1].length < Q.trees && guard++ < 9000) { const x = R() * 230 - (id === 'coast' ? 80 : 115), z = R() * 230 - (id === 'coast' ? 125 : 115); if (R() > forest(x, z) && !(R() < .02 && Math.hypot(x, z) > 24 && pathDist(x, z) > 5)) continue; const y = hAt(x, z); if (y < 3 || slopeAt(x, z) > .7 || y > REG.wood[1] + 7 || FIELD_ON(x, z)) continue; spots[!snow && noise(x * .07, z * .07 + 9) > (id === 'valley' ? .46 : .52) ? 0 : 1].push([x, y, z, .8 + R() * .65]); }
+  [[-17, 13], [16, 17], [-19, -9], [19, -5]].forEach(([x, z], i) => spots[i < 2 && !snow ? 0 : 1].push([x, hAt(x, z), z, 1.1]));
   const trunks = [], M = new THREE.Matrix4(), q = new THREE.Quaternion(), D = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
   kinds.forEach((k, ki) => {
     const lm = bind(new THREE.MeshStandardMaterial({ map: leafT, alphaTest: .45, side: THREE.DoubleSide, roughness: .85, vertexColors: true, envMapIntensity: .55 }), null,
@@ -60,7 +60,9 @@ export function makeLand(scene, Q) {
 
   // ── 바위 ──
   const rg = new THREE.IcosahedronGeometry(1, 3), rp = rg.attributes.position, tv = new THREE.Vector3(); for (let i = 0; i < rp.count; i++) { tv.fromBufferAttribute(rp, i); const f = .72 + fbm(tv.x * 1.6 + 5, tv.y * 1.6 + tv.z * 1.3) * .62; rp.setXYZ(i, tv.x * f * 1.15, tv.y * f * .8, tv.z * f); } rg.computeVertexNormals();
-  const rk = []; guard = 0; while (rk.length < 95 && guard++ < 6000) { const x = R() * 200 - 85, z = R() * 200 - 115, y = hAt(x, z), sl = slopeAt(x, z); if (Math.hypot(x, z) < 20 || pathDist(x, z) < 3 || y < -.6) continue; const w = (y < 2 ? .5 : 0) + ss(.7, 1.1, sl) * .22 + .02; if (R() < w) rk.push([x, y, z, .3 + R() * R() * 1.3]); }
-  const ri = new THREE.InstancedMesh(rg, new THREE.MeshStandardMaterial({ color: '#a5a5a2', roughness: .92 }), rk.length); rk.forEach(([x, y, z, s], i) => { q.setFromEuler(new THREE.Euler(R() * .6, R() * 6.28, R() * .6)); ri.setMatrixAt(i, M.compose(D.set(x, y - s * .25, z), q, new THREE.Vector3(s, s, s))); ri.setColorAt(i, col.setHSL(.11, .03, .4 + R() * .16)); if (s > .9) trunks.push([x, z, s]); }); ri.castShadow = Q.shadow; ri.receiveShadow = true; scene.add(ri);
-  return { trunks };
+  const rk = []; guard = 0; while (rk.length < 95 && guard++ < 6000) { const x = R() * 210 - (id === 'coast' ? 85 : 105), z = R() * 210 - 110, y = hAt(x, z), sl = slopeAt(x, z); if (Math.hypot(x, z) < 20 || pathDist(x, z) < 3 || y < -.6) continue; if (id === 'plain' && FIELD(x, z) > .1) continue; const w = (y < 2 ? .5 : 0) + (id === 'valley' && Math.abs(x - riverX(z)) < 6 ? .6 : 0) + (id === 'plain' && z < -45 ? .14 : 0) + (id === 'volcano' ? .05 : 0) + ss(.7, 1.1, sl) * .22 + .02; if (R() < w) rk.push([x, y, z, .3 + R() * R() * 1.3]); }
+  const ri = new THREE.InstancedMesh(rg, new THREE.MeshStandardMaterial({ color: '#a5a5a2', roughness: .92 }), rk.length); rk.forEach(([x, y, z, s], i) => { q.setFromEuler(new THREE.Euler(R() * .6, R() * 6.28, R() * .6)); ri.setMatrixAt(i, M.compose(D.set(x, y - s * .25, z), q, new THREE.Vector3(s, s, s))); ri.setColorAt(i, col.setHSL(.11, .03, (snow ? .16 : .4) + R() * .16)); if (s > .9) trunks.push([x, z, s]); }); ri.castShadow = Q.shadow; ri.receiveShadow = true; scene.add(ri);
+  // 시설을 세운 자리의 나무를 치운다
+  const all = []; scene.traverse(o => { if (o.isInstancedMesh) all.push(o); }); const Z = new THREE.Matrix4().makeScale(0, 0, 0), keep = new Map();
+  return { trunks, grass, clear(list) { all.forEach(im => { if (!keep.has(im)) keep.set(im, im.instanceMatrix.array.slice()); const o = keep.get(im), a = im.instanceMatrix.array; for (let i = 0; i < im.count; i++) { const x = o[i * 16 + 12], z = o[i * 16 + 14], hit = list.some(b => Math.hypot(b.x - x, b.z - z) < b.r); for (let k = 0; k < 16; k++) a[i * 16 + k] = hit && k < 12 ? 0 : o[i * 16 + k]; } im.instanceMatrix.needsUpdate = true; }); trunks.forEach(t => { t[3] ??= t[2]; t[2] = list.some(b => Math.hypot(b.x - t[0], b.z - t[1]) < b.r) ? -9 : t[3]; }); } };
 }
