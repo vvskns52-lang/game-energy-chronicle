@@ -2,36 +2,38 @@
 import * as THREE from 'three';
 import data from '../people/people.json';
 import { U } from './env.js';
+import { paintFace, paintCloth, CLOTH } from './paint.js';
 const dec = (s, T) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); };
-export const personMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMapIntensity: .7 });
-// rgh 값으로 재질을 알아보고 천의 올, 뜨개코, 머릿결, 가장자리 빛을 얹는다(convert.mjs의 KIND 참고)
-personMat.onBeforeCompile = s => {
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float rgh;varying float vR;varying vec3 vB,vBN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR=rgh;vB=position;vBN=normal;');
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying float vR;varying vec3 vB,vBN;
-float is(float v){return 1.-step(.025,abs(vR-v));}
+// rgh 값으로 재질을 알아보고 얼굴 그림, 옷 무늬, 뜨개코, 머리 윤기, 가장자리 빛을 얹는다(convert.mjs의 KIND 참고)
+const mats = {}, mat = name => mats[name] ??= (() => { const r = data.people[name].rig, m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMapIntensity: .8 }), fT = { value: paintFace(name) }, cT = { value: paintCloth(name) }, fR = { value: new THREE.Vector4(r.c / 1000, .18 * r.hs, r.h, r.S[0] / 1000) };
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, { fT, cT, fR, sunV: U.sunDir });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float rgh;varying float vR;varying vec3 vB,vBN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR=rgh;vB=position;vBN=normal;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying float vR;varying vec3 vB,vBN;uniform sampler2D fT,cT;uniform vec4 fR;uniform vec3 sunV;
+float is(float v){return 1.-step(.018,abs(vR-v));}
 float fadeBy(vec2 q){vec2 w=fwidth(q);return 1.-smoothstep(.25,.7,max(w.x,w.y));}`)
-    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vR;')
-    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-{float side=abs(vBN.x)>abs(vBN.z)?vB.z:vB.x;float ndv=saturate(dot(normal,normalize(vViewPosition)));
-float cloth=is(.9),knit=is(.96),hair=is(.55),skin=is(.6);
-vec2 w=vec2(side,vB.y)*260.;float weave=(sin(w.x*6.283)*sin(w.y*6.283))*fadeBy(w);
-vec2 k=vec2(side*62.,vB.y*74.);float row=abs(fract(k.x)-.5);float st=sin((k.y+row*1.5)*6.283)*.5+.5;float kn=(st*.6+smoothstep(.0,.16,row)*.5-.6)*fadeBy(k);
-float an=atan(vB.x,vB.z);float ha=(sin(an*70.+sin(vB.y*30.)*1.2)*.5+sin(an*147.+vB.y*18.)*.5)*(1.-smoothstep(.2,.8,fwidth(an*24.)));
-diffuseColor.rgb*=1.+cloth*weave*.10+knit*kn*.42+hair*ha*.13;
-float rim=pow(1.-ndv,3.);diffuseColor.rgb*=1.+rim*(cloth*.7+knit*1.+hair*.5);
-diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.18,.92,.84),skin*rim*.8);}`);
-};
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vR,.3,1.);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{vec3 VV=normalize(vViewPosition);float side=abs(vBN.x)>abs(vBN.z)?vB.z:vB.x;float ndv=saturate(dot(normal,VV));
+float knit=is(.96),hair=is(.55),skin=is(.6)+is(.7),cloth=is(.9)+is(.86);
+if(is(.7)>.5&&vB.z>.0){vec2 q=vec2(vB.x,vB.y-fR.x)/fR.y+vec2(.5,.6667);vec4 f=texture2D(fT,q);diffuseColor.rgb=diffuseColor.rgb*(1.-f.a)+f.rgb;}
+if(is(.86)>.5){vec4 f=texture2D(cT,vec2(atan(vB.x,vB.z)/6.2832+.5,(vB.y*1000./fR.z-${CLOTH[0]}.)/${CLOTH[1] - CLOTH[0]}.));f*=1.-smoothstep(fR.w*.84,fR.w*.88,abs(vB.x));diffuseColor.rgb=diffuseColor.rgb*(1.-f.a)+f.rgb;}
+vec2 k=vec2(side*78.,vB.y*92.);float row=abs(fract(k.x)-.5);float st=sin((k.y+row*1.5)*6.283)*.5+.5;diffuseColor.rgb*=1.+knit*(st*.6+smoothstep(.0,.16,row)*.5-.6)*fadeBy(k)*.38;
+vec3 Ls=(viewMatrix*vec4(sunV,0.)).xyz;float nh=dot(normal,normalize(normalize(Ls+vec3(0.,.6,0.))+VV));float an=atan(vB.x,vB.z);float jag=sin(an*38.)*.012+sin(an*91.)*.007;
+diffuseColor.rgb*=1.+hair*(smoothstep(.945,.955,nh+jag)*.38-.10*smoothstep(.55,.4,ndv));
+float rim=smoothstep(.60,.72,1.-ndv)*smoothstep(-.35,.35,dot(normal,Ls)+normal.y*.4);diffuseColor.rgb*=1.+rim*(.55*cloth+.6*knit+.7*hair+.28*skin+.4*is(.8));
+toonEdge=skin*vec3(.34,.07,.03);toonSpec=vR<.45?.8:.12;}`); };
+  m.customProgramCacheKey = () => 'person'; return m; })();
 const cache = {}, LC = new THREE.Color(), LB = new THREE.Color();
 // tint: { 옷 이름: 새 색 } 같은 모형에 다른 옷을 입힌다
 function geos(name, tint, key) { return cache[key] ??= data.people[name].lod.map(o => { const g = new THREE.BufferGeometry(), p = dec(o.p, Int16Array), P = new Float32Array(p.length), c = dec(o.c, Uint8Array), n = c.length / 4, C = new Float32Array(n * 3), R = new Float32Array(n); for (let i = 0; i < p.length; i++) P[i] = p[i] / 1e4; for (let i = 0; i < n; i++) { for (let e = 0; e < 3; e++) { const v = c[i * 4 + e] / 255; C[i * 3 + e] = v * v; } R[i] = c[i * 4 + 3] / 255; }
-  if (tint) o.k.forEach(([k, a, base], q) => { const own = k.replace(/2$/, ''); if (!tint[own]) return; LC.set(tint[own]); if (own !== k) LC.multiplyScalar(.52); LB.set(base); const b = o.k[q + 1]?.[1] ?? n; for (let i = a; i < b; i++) { C[i * 3] *= LC.r / LB.r; C[i * 3 + 1] *= LC.g / LB.g; C[i * 3 + 2] *= LC.b / LB.b; } });
+  if (tint) o.k.forEach(([k, a, base], q) => { const own = k.replace(/[23]$/, ''); if (!tint[own]) return; LC.set(tint[own]); if (own !== k) LC.multiplyScalar(.52); LB.set(base); const b = o.k[q + 1]?.[1] ?? n; for (let i = a; i < b; i++) { C[i * 3] *= LC.r / LB.r; C[i * 3 + 1] *= LC.g / LB.g; C[i * 3 + 2] *= LC.b / LB.b; } });
   g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(dec(o.n, Int8Array), 3, true)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('rgh', new THREE.BufferAttribute(R, 1)); g.setAttribute('skinIndex', new THREE.BufferAttribute(dec(o.s, Uint8Array), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(dec(o.w, Uint8Array), 4, true)); g.setIndex(new THREE.BufferAttribute(dec(o.i, Uint16Array), 1)); g.computeBoundingSphere(); g.boundingSphere.radius *= 1.3; return g; }); }
 const V = (v, s = 1) => new THREE.Vector3(v[0] * s, v[2], -v[1]).multiplyScalar(.001);
 export function makePerson(name, tint, key = name) {
   const r = data.people[name].rig, at = { hips: [0, 0, r.H[2] + 30], spine: [0, 0, r.H[2] + 130], chest: [0, 0, r.S[2] - 200], head: [0, 14, r.neck], armR: r.S, foreR: r.E, handR: r.W, legR: r.H, shinR: r.K, footR: r.A }, par = { spine: 'hips', chest: 'spine', head: 'chest', armR: 'chest', foreR: 'armR', handR: 'foreR', armL: 'chest', foreL: 'armL', handL: 'foreL', legR: 'hips', shinR: 'legR', footR: 'shinR', legL: 'hips', shinL: 'legL', footL: 'shinL' };
   const w = {}, B = {}; for (const b of data.bones) { w[b] = b.endsWith('L') ? V(at[b.slice(0, -1) + 'R'], -1) : V(at[b]); B[b] = new THREE.Bone(); } const g = new THREE.Group(), root = B.hips; for (const b of data.bones) { if (par[b]) { B[b].position.copy(w[b]).sub(w[par[b]]); B[par[b]].add(B[b]); } else B[b].position.copy(w[b]); }
-  const lod = geos(name, tint, key).map(x => { const m = new THREE.SkinnedMesh(x, personMat); m.castShadow = m.receiveShadow = true; g.add(m); return m; }); g.add(root); g.updateMatrixWorld(true); const sk = new THREE.Skeleton(data.bones.map(b => B[b])); lod.forEach(m => m.bind(sk, new THREE.Matrix4())); lod[1].visible = false; const hy = root.position.y; let ph = Math.random() * 6, sw = 0, id = Math.random() * 9;
+  const lod = geos(name, tint, key).map(x => { const m = new THREE.SkinnedMesh(x, mat(name)); m.castShadow = m.receiveShadow = true; g.add(m); return m; }); g.add(root); g.updateMatrixWorld(true); const sk = new THREE.Skeleton(data.bones.map(b => B[b])); lod.forEach(m => m.bind(sk, new THREE.Matrix4())); lod[1].visible = false; const hy = root.position.y; let ph = Math.random() * 6, sw = 0, id = Math.random() * 9;
   // 팔은 벌린 자세로 빚었으니 내려 준다
   const down = .27;
   return { g, B, name, height: r.top / 1000, far(f) { lod[0].visible = !f; lod[1].visible = f; }, pose: 'idle',

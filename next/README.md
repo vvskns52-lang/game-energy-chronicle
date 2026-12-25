@@ -14,6 +14,8 @@
 | `src/sim.js` | 시간별 발전·사용·저장·정전, 주민의 반대 조건 |
 | `src/land.js` `env.js` `flora.js` | 땅과 바람, 하늘·날씨, 풀·나무 |
 | `src/build3d.js` `works.js` | 마을, 발전·저장 시설, 새로 생기는 건물 |
+| `src/toon.js` | 밝은 면과 그늘을 두 단계로 끊는 만화식 빛. 모든 재질에 적용된다 |
+| `src/paint.js` | 사람마다 다른 눈·눈썹·입과 옷 자수를 캔버스에 그린다 |
 | `src/person.js` `people/` | 3D Builds로 빚은 사람 7명과 움직임. `gen.py`가 설계 파일을 만들고 `convert.mjs`가 내보낸 모형을 `people.json`으로 바꾼다 |
 | `src/main.js` `ui.js` | 진행, 입력, 카메라, 그래프 |
 

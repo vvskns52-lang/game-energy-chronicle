@@ -3,12 +3,12 @@ import * as THREE from 'three';
 import { WORLD, N } from './land.js';
 export const U = { ovT: { value: null }, ovK: { value: 0 }, night: { value: 0 }, t: { value: 0 }, gust: { value: 1 }, sunDir: { value: new THREE.Vector3(-1, .2, .2).normalize() }, sunCol: { value: new THREE.Color() }, top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, warm: { value: new THREE.Color() }, star: { value: 0 }, cloud: { value: 0 }, fogD: { value: .004 }, focus: { value: new THREE.Vector3() } };
 const K = {
-  dusk:  { top: '#1c3560', mid: '#5f6f98', hor: '#d08f7c', warm: '#ff9a4d', sun: '#ffb27a', sunI: 3.1, dir: [-.90, .20, .26], hs: '#7f97c9', hg: '#4d4336', hi: 1.15, fog: .0030, exp: 1.05, star: .15, cloud: .5 },
-  night: { top: '#060c1e', mid: '#14243f', hor: '#33506b', warm: '#3f5c78', sun: '#9db8e8', sunI: .95, dir: [-.55, .62, .42], hs: '#4a6492', hg: '#1a2028', hi: .85, fog: .0050, exp: 1.12, star: 1, cloud: .35 },
-  storm: { top: '#070a12', mid: '#161f2b', hor: '#2f3c47', warm: '#35434e', sun: '#8fa3bd', sunI: .5, dir: [-.55, .62, .42], hs: '#5a6f8c', hg: '#232a32', hi: 1.35, fog: .0085, exp: 1.12, star: 0, cloud: 1 },
-  day:   { top: '#2c67ad', mid: '#83b2d8', hor: '#d6e2e4', warm: '#fff0d2', sun: '#fff0d6', sunI: 3.7, dir: [-.4, .8, .4], hs: '#a9c8ec', hg: '#5e5742', hi: 1.35, fog: .0022, exp: .98, star: 0, cloud: .3 },
+  dusk:  { top: '#3b5f9c', mid: '#9a93b4', hor: '#f2b48c', warm: '#ff9a4d', sun: '#ffb27a', sunI: 3.3, dir: [-.90, .20, .26], hs: '#a5b2dc', hg: '#8a7358', hi: 1.75, fog: .0030, exp: 1.2, star: .15, cloud: .5 },
+  night: { top: '#060c1e', mid: '#14243f', hor: '#33506b', warm: '#3f5c78', sun: '#9db8e8', sunI: .95, dir: [-.55, .62, .42], hs: '#4a6492', hg: '#2a3a44', hi: 1.3, fog: .0050, exp: 1.12, star: 1, cloud: .35 },
+  storm: { top: '#070a12', mid: '#161f2b', hor: '#2f3c47', warm: '#35434e', sun: '#8fa3bd', sunI: .5, dir: [-.55, .62, .42], hs: '#5a6f8c', hg: '#2f3c46', hi: 1.8, fog: .0085, exp: 1.12, star: 0, cloud: 1 },
+  day:   { top: '#2f86c9', mid: '#7fc4e6', hor: '#dff0e4', warm: '#fff6cf', sun: '#fff3cf', sunI: 2.6, dir: [-.4, .8, .4], hs: '#a6d3e6', hg: '#9fae74', hi: 1.7, fog: .0042, exp: 1.06, star: 0, cloud: .3 },
   rain:  { top: '#4a5764', mid: '#6d7a85', hor: '#8f9a9f', warm: '#99a3a6', sun: '#cfd8e0', sunI: .9, dir: [-.4, .8, .4], hs: '#93a3b3', hg: '#4a4a44', hi: 1.45, fog: .0062, exp: .95, star: 0, cloud: 1 },
-  dawn:  { top: '#3f6ea8', mid: '#a9bfd4', hor: '#ffd9ad', warm: '#ffc27a', sun: '#ffd9a6', sunI: 3.4, dir: [-.62, .40, -.62], hs: '#a9c2e6', hg: '#5b5140', hi: 1.25, fog: .0034, exp: 1.0, star: 0, cloud: .45 },
+  dawn:  { top: '#3f6ea8', mid: '#a9bfd4', hor: '#ffd9ad', warm: '#ffc27a', sun: '#ffd9a6', sunI: 2.5, dir: [-.62, .40, -.62], hs: '#a9c2e6', hg: '#5b5140', hi: 1.25, fog: .0034, exp: 1.0, star: 0, cloud: .45 },
 };
 for (const k in K) for (const p of ['top', 'mid', 'hor', 'warm', 'sun', 'hs', 'hg']) K[k][p] = new THREE.Color(K[k][p]);
 export const SKY_FN = /* glsl */`
@@ -58,7 +58,7 @@ export function makeEnv(scene, renderer) {
   function apply() {
     for (const k of keys) out[k].setRGB(0, 0, 0); for (const k of nums) out[k] = 0; for (const p in cur.w) { const q = cur.w[p]; if (!q) continue; for (const k of keys) { out[k].r += K[p][k].r * q; out[k].g += K[p][k].g * q; out[k].b += K[p][k].b * q; } for (const k of nums) out[k] += K[p][k] * q; }
     U.top.value.copy(out.top); U.mid.value.copy(out.mid); U.hor.value.copy(out.hor); U.warm.value.copy(out.warm); U.sunDir.value.copy(cur.dir).normalize(); sun.color.copy(out.sun); sun.intensity = out.sunI * (cur.sunF ?? 1); U.sunCol.value.copy(sun.color).multiplyScalar(sun.intensity * .42); hemi.color.copy(out.hs); hemi.groundColor.copy(out.hg); hemi.intensity = out.hi * (cur.build ? 1.25 : 1);
-    U.star.value = out.star; U.cloud.value = out.cloud; U.fogD.value = out.fog * (cur.build ? .35 : 1); renderer.toneMappingExposure = out.exp; scene.fog.density = U.fogD.value; scene.fog.color.copy(U.hor.value).lerp(U.mid.value, .45);
+    U.star.value = out.star; U.cloud.value = out.cloud; U.fogD.value = out.fog * (cur.build ? .35 : 1); renderer.toneMappingExposure = out.exp; scene.fog.density = U.fogD.value; scene.fog.color.copy(U.hor.value).lerp(U.mid.value, .55);
   }
   const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   // 시각(h)과 날씨(st: 비바람 0~1)로 하늘을 정한다. sunAt이 해의 방향을 알려 준다.

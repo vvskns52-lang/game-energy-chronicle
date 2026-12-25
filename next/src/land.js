@@ -74,7 +74,7 @@ export function windBase(x, z) {
 export const powerKW = v => v < 3 ? 0 : v >= 25 ? 0 : 2000 * Math.min(1, (v / 12) ** 3);
 
 const C = h => new THREE.Color(h);
-const cSand = C('#b9a27c'), cG1 = C('#5f7a34'), cG2 = C('#75803f'), cG3 = C('#3f5f33'), cRock = C('#4f5356'), cRock2 = C('#7b7a74'), cPath = C('#a48a66'), cBed = C('#5b6a5a');
+const cSand = C('#b9a27c'), cG1 = C('#6f9a3c'), cG2 = C('#93a84a'), cG3 = C('#4d7f3e'), cRock = C('#5f676c'), cRock2 = C('#8c8c84'), cPath = C('#a48a66'), cBed = C('#5b6a5a');
 const cSnow = C('#e4ebf0'), cAsh = C('#33302f'), cWarmG = C('#5c5a3a'), cRice = [C('#a89a3c'), C('#7f9440'), C('#bfa548'), C('#6b8a3c')], cBund = C('#6f7a3a'), cBare = C('#8d8468'), cDk = C('#3c5a34');
 export function landColor(x, z, y, sl, out) {
   const id = REG.id, n = fbm(x * .05 + 40, z * .05), n2 = noise(x * .6, z * .6), sn = id === 'volcano';
