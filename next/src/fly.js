@@ -1,6 +1,6 @@
 // 바람 재는 연: 뱃사람의 큰 연을 펴면 비탈을 타고 오르는 바람이 몸을 띄운다. 평지에서는 펴지지 않는다. 바람은 서(-x)에서 동(+x)으로 분다.
 import * as THREE from 'three';
-import { hAt, windBase, WORLD, riverX, riverY } from './land.js'; import { RAMPS, VENTS } from './ride.js';
+import { hAt, windBase, WORLD, riverX, riverY } from './land.js'; import { VENTS } from './ride.js';
 import { mk, std } from './build3d.js';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 // 상승 기류: 바람을 맞는 비탈 가까이에서만 생긴다(땅에서 멀어지면 약해진다)
@@ -19,14 +19,14 @@ export function makeRoll() { const g = new THREE.Group(), cy = (r, h, y, c) => m
 // 땅에서 up미터 위의 바람은 기둥 높이 60미터 바람의 몇 배인가(시설 맞추기의 기둥 높이와 같은 식)
 export const heightK = up => (Math.max(2, up) / 60) ** .16;
 // 바람에 찢겨 날아간 천 조각: [x, z, 땅에서 잰 높이]. 골짜기의 물길은 river(z, 가운데에서 벗어난 정도, 물에서 잰 높이)
-const river = (z, off, up) => [riverX(z) + off, z, 0, riverY(z) + up], after = ([x, z, a], d, up) => [x + Math.sin(a) * d, z + Math.cos(a) * d, up];
+const river = (z, off, up) => [riverX(z) + off, z, 0, riverY(z) + up];
 const SHARDS = { coast: () => [[12.5, 51, 1.1], [30, -20, 1.2], [46, -39, 1.3], [-43, -44, 1.3], [33, -46, 9], [29, -58, 11], [27, -38, 13], [15, -30, 17], [3, -22, 14], [-9, -10, 11], [-60, -44, 17], [-66, -26, 12], [-56, -8, 7]],
   valley: () => [river(-90, 1.8, 1.2), river(-80, -2, 1.2), river(-70, 1.6, 1.2), river(-51, 0, 7.5), river(-40, -2, 1.2), river(-24, 2.2, 1.2), river(-6, -2, 1.2), river(14, 2, 1.2), river(38, -1.6, 1.2), [-12, -46, 1.2], [-36, -38, 13], [-22, -26, 15], [-9, -14, 12]],
-  plain: () => [...RAMPS.flatMap(q => [after(q, 9, 3.6), after(q, 17, 3.2)]), [-71, -73, 1.3], [-52, -60, 9], [72, 38, 1.2], [-62, 46, 1.2], [60, -8, 1.2]],
+  plain: () => [[5.4, 36, 1.2], [13, -22, 1.2], [8, -46, 1.2], [30, -71, 1.2], [55, -75, 1.2], [-14, -63, 1.2], [-35, -66, 1.2], [-71, -73, 1.2], [-52, -60, 1.2], [72, 38, 1.2], [-62, 46, 1.2], [60, -8, 1.2]],
   volcano: () => [...VENTS.map(([x, z], i) => [x, z, i % 2 ? 9 : 13]), [-22, -44, 15], [4, -50, 14], [56, -14, 13], [22, 20, 9], [8, 46, 1.2], [38, -66, 1.4], [-70, 14, 1.3]] };
 export function makeShards(parent, id) {
-  const N = 8, P = [], I = []; for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const u = i / N - .5, v = j / N - .5; P.push(u * 1.05, v * .8 + Math.sin(u * 7) * .05, Math.sin(u * 8 + v * 3) * .13); if (i < N && j < N) { const k = i * (N + 1) + j; I.push(k, k + N + 1, k + 1, k + 1, k + N + 1, k + N + 2); } } const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setIndex(I); geo.computeVertexNormals(); geo.scale(1.35, 1.35, 1.35); const ms = ['#e8a33c', '#3aa39b', '#f0e2c2'].map(c => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: .45, roughness: .9, side: THREE.DoubleSide }));
-  return SHARDS[id]().map(([x, z, up, abs], i) => { const g = new THREE.Group(), y = abs ?? Math.max(0, hAt(x, z)) + up; const a = new THREE.Mesh(geo, ms[i % 3]); a.rotation.z = .35; g.add(a); g.position.set(x, y, z); parent.add(g); return { x, y, z, g, i, got: false }; });
+  const N = 8, P = [], I = []; for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const u = i / N - .5, v = j / N - .5; P.push(u * 1.05, v * .8 + Math.sin(u * 7) * .05, Math.sin(u * 8 + v * 3) * .13); if (i < N && j < N) { const k = i * (N + 1) + j; I.push(k, k + N + 1, k + 1, k + 1, k + N + 1, k + N + 2); } } const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setIndex(I); geo.computeVertexNormals(); geo.scale(.8, .75, .8); const tied = geo.clone().translate(.42, 0, 0), stick = new THREE.CylinderGeometry(.03, .04, 2.4, 7).translate(0, -.85, 0), wood = new THREE.MeshStandardMaterial({ color: '#7a5236', roughness: .9 }); const ms = ['#3aa39b', '#f0e2c2', '#dd7257'].map(c => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: .45, roughness: .9, side: THREE.DoubleSide }));
+  return SHARDS[id]().map(([x, z, up, abs], i) => { const g = new THREE.Group(), y = abs ?? Math.max(0, hAt(x, z)) + up; const hi = abs === undefined ? up > 2 : abs > riverY(z) + 3, a = new THREE.Mesh(hi ? geo : tied, ms[i % 3]); if (hi) a.rotation.z = .35; else g.add(new THREE.Mesh(stick, wood)); g.add(a); g.position.set(x, y, z); parent.add(g); return { x, y, z, g, i, hi, got: false }; });
 }
 // 상승 기류를 눈으로 보여 주는 풀잎
 export function makeDraft(scene) {
