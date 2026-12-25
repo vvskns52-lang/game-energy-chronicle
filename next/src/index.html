@@ -48,7 +48,7 @@ h1 span{color:#ffd27a;margin-right:.09em;text-shadow:0 4px #132d2c,0 0 44px #ffb
 #hud button,#stick,#talk,#ov,#sel,#todo{pointer-events:auto}
 #top,#build{display:contents}
 #heading,#rt,#say,.tag{background:#142e2cf5;color:var(--paper);box-shadow:var(--shadow)}
-#heading{grid-area:1/1/2/-1;justify-self:start;max-width:calc(100% - 506px);padding:8px 16px;border-left:6px solid var(--light);border-radius:2px 12px 2px 2px}
+#heading{grid-area:1/1/2/-1;justify-self:start;max-width:calc(100% - 535px);padding:8px 16px;border-left:6px solid var(--light);border-radius:2px 12px 2px 2px}
 #goal{font:700 clamp(19px,1.75vw,25px)/1.3 G,serif}
 #sub{margin-top:4px;font-weight:600;color:var(--light)}#sub:empty{display:none}
 #rt{grid-area:1/1/2/-1;place-self:start end;display:flex;align-items:center;gap:6px;padding:2px 7px 2px 15px;font-weight:600;border-radius:2px 2px 2px 12px}
@@ -177,6 +177,16 @@ canvas:not(#gl canvas){display:block;width:100%;min-width:0;background-color:#15
  #sel canvas{height:54px;margin-bottom:3px}#sel p{margin-bottom:3px}#sel input{height:36px}#sel .tt:not(#tk){display:none}#sel>div{position:sticky;bottom:-6px;background:var(--paper);padding:4px 0}
  #rep .in,.nb{padding:14px 18px;gap:9px}.nb canvas{height:112px}.nb p,.big{font-size:16px}
 }
+/* 손가락: 왼손 엄지는 원, 오른손 엄지는 둥근 단추. 재는 바늘과 체력은 손에 가리지 않게 오른쪽 위로 */
+.touch{-webkit-touch-callout:none;overscroll-behavior:none}.touch #stick{width:150px;height:150px}.touch #stick:before{content:'';position:absolute;inset:-34px -40px -30px -30px;border-radius:50%}
+.touch #acts{position:absolute;grid-area:auto;place-self:stretch;inset:0;display:block;max-width:none;padding:0}.touch #acts .act{position:absolute;margin:0}
+.touch #jump,.touch #lit{width:108px;height:108px;border-radius:50%;bottom:var(--edge);right:var(--edge);padding:8px;display:grid;place-items:center;text-align:center;line-height:1.2;touch-action:none;box-shadow:0 0 0 2px #fff9df,0 4px 10px #10241966}
+.touch #lit{right:calc(var(--edge) + 122px);width:100px;height:100px}
+.touch #act{right:var(--edge);bottom:calc(var(--edge) + 124px);min-height:62px;padding:10px 22px;font-size:18px;max-width:300px}
+.touch #help2{right:var(--edge);bottom:calc(var(--edge) + 198px);min-height:52px}
+.touch .act{white-space:nowrap}.touch :is(#jump,#lit){white-space:normal}.touch #mapb{left:50%;transform:translateX(-50%);bottom:var(--edge);min-height:52px}
+.touch #dial{bottom:auto;top:calc(var(--edge) + 62px);width:112px}.touch #read{font-size:20px}
+.touch #say{margin-bottom:74px}@media(max-width:900px) and (min-height:561px){#heading{max-width:calc(100% - 462px)}#goal{font-size:18px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important}}
 
 /*MON*/
@@ -190,10 +200,15 @@ canvas:not(#gl canvas){display:block;width:100%;min-width:0;background-color:#15
 #boss .hp,#boss .sup{position:relative;height:14px;background:#000;margin-top:4px;border-radius:2px;overflow:hidden}#boss .hp i{display:block;height:100%;background:linear-gradient(90deg,#c9402b,#ff9a4a);transition:width .3s}#boss u{position:absolute;top:0;bottom:0;width:3px;background:#1c1a24}#boss .sup{height:18px!important;display:flex}#boss .sup i{height:100%}#boss .sup u{background:#fff}#boss .sup.full{outline:2px solid #ffe08a}#boss .sup em{height:100%;background:#ffe08a}
 .fight #heading{display:none}.fight #todo{margin-top:58px}.how{padding-left:1.3em;display:grid;gap:8px;font-size:17px;font-weight:600}.how b{color:var(--accent);margin-right:4px}.tag small{color:#ffe297;margin-left:6px;font-size:13px}.tag i.on{width:11px;height:11px;background:#8dffb0}
 #rep h3{color:var(--accent)}#rep .kv i{justify-self:start}
+.touch #lanb{position:absolute;grid-area:auto;top:calc(var(--edge) + 62px);right:calc(var(--edge) + 126px);margin:0}
+@media(max-height:560px){.touch #lanb{top:57px;right:calc(var(--edge) + 104px)}}
+
 @media(max-width:1100px){#acts{max-width:calc(100% - 300px)}.act{padding:8px 11px}}
 @media(max-height:560px){#lanb{margin:0 0 104px 0;padding:4px 7px}#lan b{display:none}#lan i{width:9px;height:17px}#lan s{zoom:.8}#lan .l{display:block;font-size:0;margin-left:4px}#boss{padding:3px 9px 6px;width:calc(100% - 430px)}#boss b{font-size:16px}#boss .hp{height:8px;margin-top:1px}#boss .sup{height:11px!important;margin-top:1px}#boss .bn{font-size:12.5px;line-height:1.2}#boss .bn+div+.bn{margin-top:2px}#boss .bn+div+.bn b{font-size:12.5px}.fight #todo{margin-top:42px}.fight #todo>*:not(.now){display:none}}
 
 /*/MON*/
+@media(max-height:560px){.touch #stick{width:112px;height:112px}.touch #jump,.touch #lit{width:80px;height:80px;font-size:14px;padding:4px}.touch #lit{right:calc(var(--edge) + 90px)}.touch #act{bottom:calc(var(--edge) + 92px);min-height:48px;padding:6px 14px;font-size:16px}.touch #help2{bottom:calc(var(--edge) + 146px);min-height:44px}.touch #mapb{min-height:44px}.touch #dial{width:92px;top:57px}.touch #say{margin-bottom:56px}}
+
 </style></head><body><div id="gl"></div>
 <div id="title"><h1><span>온</span>섬</h1><p><!--BASE-->불이 꺼진 온섬에 네 마을이 남았다. 바람과 물, 햇빛과 땅속 열로 하루 24시간 불을 지켜라.<!--/BASE--><!--MON-->옛 석탄 발전소의 매연이 그을음이 되어 네 마을의 전기를 빼먹는다. 바람과 물, 햇빛과 땅속 열로 불을 지키고 매연의 우두머리를 물리쳐라.<!--/MON--></p><button class="go" id="start">섬으로 들어가기</button></div>
 <div id="map" class="page" hidden><div class="in"><h2>네 마을의 불이 꺼져 있다</h2><div id="regs"></div><!--MON--><button class="go" id="duel">우두머리와 바로 겨루기</button><!--/MON--><div class="btns"><button class="go" id="linkb" hidden>네 마을을 전선으로 잇기</button><button class="txt" id="len"></button><button class="txt" id="all">네 지역 모두 열기</button><button class="txt" id="wipe">처음부터 다시 하기</button><button class="txt snd"></button></div></div></div>
