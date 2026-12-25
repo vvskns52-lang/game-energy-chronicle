@@ -14,6 +14,8 @@ import { makePerson } from './person.js';
 import { REGIONS, TYPES } from './regions.js';
 import * as Sim from './sim.js';
 import { $, COL, NAME, ORDER, hm, chart, bars, dark, linkPage } from './ui.js';
+import island from './img/island.jpg';
+document.documentElement.style.setProperty('--island', 'url(' + island + ')');
 import i1 from './img/coast.jpg'; import i2 from './img/valley.jpg'; import i3 from './img/plain.jpg'; import i4 from './img/volcano.jpg';
 const IMG = [i1, i2, i3, i4], qs = new URLSearchParams(location.search), touch = matchMedia('(pointer:coarse)').matches, low = qs.get('q') === 'low';
 const Q = low || touch ? { grass: 22000, grassR: 52, trees: 200, leaf: 34, lights: 2, shadow: true, sm: 1024, pr: 1.25 } : { grass: 95000, grassR: 64, trees: 330, leaf: 52, lights: 4, shadow: true, sm: 2048, pr: 1.75 };
@@ -108,7 +110,9 @@ function record(q) {
 // ── 섬 지도 ──
 function openMap() { S.mode = 'map'; show('map'); music?.play('map'); const n = REGIONS.filter(r => save.done[r.id]).length; $('#map h2').textContent = n === 4 ? '네 마을에 불이 돌아왔다' : n ? `네 마을 가운데 ${n}곳에 불이 돌아왔다` : '네 마을의 불이 꺼져 있다'; $('#regs').innerHTML = REGIONS.map((r, i) => `<button class="reg" data-i="${i}" ${i < save.open ? '' : 'disabled'}><img src="${IMG[i]}" alt=""><div><b>${r.name}</b><em>${save.done[r.id] ? `불 켜진 시간 ${save.done[r.id].lit}/72` : r.kind}</em><p>${r.about}</p></div></button>`).join(''); $('#regs').querySelectorAll('button').forEach(b => b.onclick = () => enter(+b.dataset.i)); $('#linkb').hidden = n < 4; $('#all').hidden = save.open > 3; }
 $('#all').onclick = () => { save.open = 4; keep(); openMap(); }; $('#linkb').onclick = () => { S.mode = 'rep'; show('rep'); linkPage($('#rep .in'), save.done, openMap); };
-let tip = 6; function enter(i) { audio(); music?.play(''); $('#load').hidden = false; $('#load').textContent = REGIONS[i].name + '에 가는 중'; setTimeout(() => { load(i); portraits(); shop(); show('hud'); walk(); env.time(S.hourT, 0, Sim.sunAt); step(.016); render(); $('#load').hidden = true; music?.play(REGIONS[i].id); }, 40); }
+let tip = 6; function enter(i) {
+  document.body.dataset.region = REGIONS[i].id;
+  audio(); music?.play(''); $('#load').hidden = false; $('#load').textContent = REGIONS[i].name + '에 가는 중'; setTimeout(() => { load(i); portraits(); shop(); show('hud'); walk(); env.time(S.hourT, 0, Sim.sunAt); step(.016); render(); $('#load').hidden = true; music?.play(REGIONS[i].id); }, 40); }
 function panel(k) { $('#build').hidden = k !== 'build'; $('#run').hidden = k !== 'run'; for (const q of ['#acts', '#dial', '#stick']) $(q).style.display = k === 'walk' ? '' : 'none'; $('#talk').hidden = true; talk = null; money(); }
 function walk() { S.mode = 'walk'; document.activeElement?.blur?.(); $('#todo').hidden = false; S.pick = null; S.sel = null; ghost(null); panel('walk'); S.hourT = { coast: 16.4, valley: 13.3, plain: 16.6, volcano: 13.2 }[REG.id]; goal(S.list.length ? '마을을 돌아보고 필요한 것을 더 세우자' : `${W.reg.name}: 어디에 어떤 힘이 있을까?`, mood()); $('#mapb span').textContent = S.list.length ? '시설 살피러 가기' : '시설 세우러 가기'; }
 
