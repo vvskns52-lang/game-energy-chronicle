@@ -1,10 +1,10 @@
 // 마을, 풍력 발전기, 주인공, 전선
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { hAt, windBase, REG, riverX, riverY, WORLD, HEAT } from './land.js';
+import { hAt, pathDist, windBase, REG, riverX, riverY, WORLD, HEAT } from './land.js';
 import { homes, PIER, SPRING, BARN } from './sim.js';
 import { makePerson } from './person.js';
-import { U } from './env.js';
+import { U } from './env.js'; import { round, slab } from './solid.js';
 import { R } from './flora.js';
 export const box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
 export const std = (c, r = .85, o) => new THREE.MeshStandardMaterial({ color: c, roughness: r, ...o });
@@ -18,12 +18,12 @@ export function makeVillage(scene, Q) {
   const tile = tex(128, 128, (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 128, 128); for (let r = 0; r < 4; r++) for (let i = -1; i < 5; i++) { const l = 190 + R() * 60, x = i * 32 + (r % 2) * 16; const g = c.createLinearGradient(0, r * 32, 0, r * 32 + 32); g.addColorStop(0, `rgb(${l * .55},${l * .55},${l * .55})`); g.addColorStop(.25, `rgb(${l},${l},${l})`); g.addColorStop(1, `rgb(${l * .92},${l * .92},${l * .92})`); c.fillStyle = g; c.beginPath(); c.roundRect(x + 1, r * 32, 30, 33, [0, 0, 11, 11]); c.fill(); } }, 1, 1);
   const plas = tex(256, 256, (c) => { c.fillStyle = '#eee'; c.fillRect(0, 0, 256, 256); for (let i = 0; i < 900; i++) { const l = 205 + R() * 50; c.fillStyle = `rgba(${l},${l},${l - 6},.35)`; c.beginPath(); c.ellipse(R() * 256, R() * 256, 4 + R() * 16, 2 + R() * 7, R() * 3, 0, 7); c.fill(); } }, .35, .35);
   const walls = [], wood = [], stone = [], roofs = [], V = new THREE.Vector3(), group = new THREE.Group(); scene.add(group);
-  const units = [], cols = REG.walls, rcols = REG.roofs; homes.length = 0;
+  const solids = [], units = [], cols = REG.walls, rcols = REG.roofs; homes.length = 0;
   const spec = [[-9, -9, 5.6, 7, 3.1, 0], [-1, -13, 5.2, 6.2, 3.4, 1.5], [9, -10.5, 5, 6.4, 3.0, .4], [13.5, -2.5, 5.4, 7.2, 3.6, -1.5], [12, 7, 5, 6, 3.0, -1.1], [-13.5, -.5, 5.4, 6.8, 3.4, 1.6], [-12, 8.5, 5, 6.4, 3.0, 2.3], [-5.5, 14.5, 4.8, 6, 2.9, 2.9], [-18.5, -15, 5, 6, 3.0, .7], [17.5, -13, 5, 6.2, 3.1, -.6]];
   spec.forEach(([x, z, w, d, h, a], hi) => { homes.push([x, z]);
     const y = hAt(x, z) - .1, mat = new THREE.Matrix4().makeRotationY(a).setPosition(x, y, z), win = [], add = (arr, g) => arr.push(strip(g).applyMatrix4(mat)); const col = new THREE.Color(cols[hi % 4]), rc = new THREE.Color(rcols[hi % 4]);
     const tint = (g, c) => { g = strip(g); const n = g.attributes.position.count, b = new Float32Array(n * 3); for (let i = 0; i < n; i++) b.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(b, 3)); return g.applyMatrix4(mat); };
-    const rh = w * .52, s = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(w / 2, h), new THREE.Vector2(0, h + rh), new THREE.Vector2(-w / 2, h)]);
+    const rh = w * .52, wc = Math.cos(a), ws = Math.sin(a); solids.push(slab(x, z, w + .24, d + .24, a, y + h + rh), slab(x + ws * (d / 2 + .4), z + wc * (d / 2 + .4), 1.5, .8, a, y + 2.4)); const s = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(w / 2, h), new THREE.Vector2(0, h + rh), new THREE.Vector2(-w / 2, h)]);
     walls.push(tint(new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }).translate(0, 0, -d / 2), col));
     add(stone, box(w + .22, .75, d + .22, 0, .3, 0));
     const len = Math.hypot(w / 2, rh) + .55, ang = Math.atan2(rh, w / 2);
@@ -45,16 +45,16 @@ export function makeVillage(scene, Q) {
   });
   // 광장 우물과 가로등, 담, 부두
   add2(stone, new THREE.CylinderGeometry(1.25, 1.35, .95, 20, 1).translate(0, .45, 0), 0, 0); add2(wood, box(.13, 2.2, .13, -1, 1.4, 0), 0, 0); add2(wood, box(.13, 2.2, .13, 1, 1.4, 0), 0, 0); add2(wood, new THREE.ConeGeometry(1.75, 1, 4).rotateY(.785).translate(0, 2.9, 0), 0, 0);
-  function add2(arr, g, x, z, ry = 0) { arr.push(strip(g).applyMatrix4(new THREE.Matrix4().makeRotationY(ry).setPosition(x, hAt(x, z), z))); }
+  solids.push(round(0, 0, 1.36, hAt(0, 0) + 3)); function add2(arr, g, x, z, ry = 0) { arr.push(strip(g).applyMatrix4(new THREE.Matrix4().makeRotationY(ry).setPosition(x, hAt(x, z), z))); }
   const lamps = [[4.8, 4.6], [-5.2, 3.8], [4.4, -5.6], [4.6, 17], [5.8, 30], [-6, -4.8]], lampM = []; const iron = [];
-  lamps.forEach(([x, z]) => { add2(iron, new THREE.CylinderGeometry(.045, .085, 3.5, 8).translate(0, 1.75, 0), x, z); add2(iron, new THREE.ConeGeometry(.34, .24, 8).translate(0, 3.92, 0), x, z); add2(iron, new THREE.CylinderGeometry(.14, .1, .1, 8).translate(0, 3.5, 0), x, z);
+  lamps.forEach(([x, z]) => { solids.push(round(x, z, .14, hAt(x, z) + 4)); add2(iron, new THREE.CylinderGeometry(.045, .085, 3.5, 8).translate(0, 1.75, 0), x, z); add2(iron, new THREE.ConeGeometry(.34, .24, 8).translate(0, 3.92, 0), x, z); add2(iron, new THREE.CylinderGeometry(.14, .1, .1, 8).translate(0, 3.5, 0), x, z);
     const m = new THREE.MeshStandardMaterial({ color: '#3a3f46', emissive: '#ffc36b', emissiveIntensity: 0, roughness: .3 }), b = new THREE.Mesh(new THREE.CylinderGeometry(.17, .12, .32, 8), m); b.position.set(x, hAt(x, z) + 3.68, z); group.add(b); const p = new THREE.Mesh(new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowT, color: '#ff9d42', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); p.position.set(x, hAt(x, z) + .3, z); group.add(p); lampM.push({ m, p }); });
-  if (REG.ring) for (let k = 0; k < 150; k++) { const a = k / 150 * 6.283; if (Math.abs(Math.sin(a * 2 + .3)) < .2) continue; for (let l = 0; l < 3; l++) { const r = 24.5 + (R() - .5) * .25, a2 = a + (R() - .5) * .02, x = Math.cos(a2) * r, z = Math.sin(a2) * r; add2(stone, new THREE.DodecahedronGeometry(.4 + R() * .1, 0).rotateX(R() * 3).scale(1.55, .62, .8).translate(0, .15 + l * .37, 0), x, z, -a + 1.57 + (R() - .5) * .3); } }
+  if (REG.ring) for (let k = 0; k < 150; k++) { const a = k / 150 * 6.283; if (Math.abs(Math.sin(a * 2 + .3)) < .2) continue; const gap = pathDist(Math.cos(a) * 24.5, Math.sin(a) * 24.5) < 2.6; if (!gap) solids.push(slab(Math.cos(a) * 24.5, Math.sin(a) * 24.5, 1.25, .95, 1.57 - a, hAt(Math.cos(a) * 24.5, Math.sin(a) * 24.5) + 1.2)); for (let l = 0; l < 3; l++) { const r = 24.5 + (R() - .5) * .25, a2 = a + (R() - .5) * .02, x = Math.cos(a2) * r, z = Math.sin(a2) * r; const st = new THREE.DodecahedronGeometry(.4 + R() * .1, 0).rotateX(R() * 3).scale(1.55, .62, .8).translate(0, .15 + l * .37, 0), ry = -a + 1.57 + (R() - .5) * .3; if (!gap) add2(stone, st, x, z, ry); } }
   const pier = []; if (REG.ring) for (let k = 0; k < 30; k++) pier.push(box(.52, .12, 2.6 + R() * .25, -49 - k * .62, 1.05 + R() * .04, 6)); if (REG.ring) for (let k = 0; k < 7; k++) for (const s of [-1.2, 1.2]) pier.push(new THREE.CylinderGeometry(.13, .15, 4.5, 8).translate(-50 - k * 2.9, -.7, 6 + s)); wood.push(...pier.map(strip));
   const m = (g, mat) => group.add(mk(merge2(g), mat)); const merge2 = a => mergeGeometries(a.map(g => { if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); return g; }));
   m(walls, new THREE.MeshStandardMaterial({ map: plas, vertexColors: true, roughness: .95 })); m(roofs, new THREE.MeshStandardMaterial({ map: tile, bumpMap: tile, bumpScale: 3, vertexColors: true, roughness: .8 })); m(wood, std('#4b382a', .85)); m(stone, std('#87807a', .95)); m(iron, std('#1d2126', .5, { metalness: .6 }));
   const pls = [[0, 5, 3.5], [-6, 4.5, 1.5], [5.5, 4.5, -4], [3, 4.2, 17]].slice(0, Q.lights).map(([x, y, z]) => { const l = new THREE.PointLight('#ff9d45', 0, 30, 1.7); l.position.set(x, hAt(x, z) + y, z); scene.add(l); return l; });
-  return { units, group, update(dt, t) { let s = 0; units.forEach((u, i) => { u.lit += (u.want - u.lit) * Math.min(1, dt * 5); const f = u.lit * (u.want < 1 && u.want > 0 ? .75 + .25 * Math.sin(t * 23 + i) * Math.sin(t * 7.3) : 1); u.wm.emissiveIntensity = f * 2.7; u.pool.material.opacity = f * .42; s += f; }); s /= units.length; lampM.forEach((l, i) => { const f = Math.max(0, Math.min(1, s * 1.6 - i * .09)); l.m.emissiveIntensity = f * 9; l.p.material.opacity = f * .5; }); pls.forEach(l => l.intensity = s * 34); } };
+  return { units, solids, group, update(dt, t) { let s = 0; units.forEach((u, i) => { u.lit += (u.want - u.lit) * Math.min(1, dt * 5); const f = u.lit * (u.want < 1 && u.want > 0 ? .75 + .25 * Math.sin(t * 23 + i) * Math.sin(t * 7.3) : 1); u.wm.emissiveIntensity = f * 2.7; u.pool.material.opacity = f * .42; s += f; }); s /= units.length; lampM.forEach((l, i) => { const f = Math.max(0, Math.min(1, s * 1.6 - i * .09)); l.m.emissiveIntensity = f * 9; l.p.material.opacity = f * .5; }); pls.forEach(l => l.intensity = s * 34); } };
 }
 
 export function makeTurbine() {
@@ -90,14 +90,14 @@ export function makeHero() {
 
 // 발전기에서 마을까지 전신주와 전선을 잇고, 전기가 흐르는 빛을 보인다
 export function makeLine(scene, from) {
-  const g = new THREE.Group(); scene.add(g); const fl = Math.hypot(from.x, from.z) || 1, to = new THREE.Vector3(from.x / fl * 6, 0, from.z / fl * 6), a = from.clone(), L = Math.hypot(a.x - to.x, a.z - to.z), n = Math.max(2, Math.round(L / 13)), top = [], pg = [], wire = [], P = [], K = [];
-  for (let i = 0; i <= n; i++) { const k = i / n, x = a.x + (to.x - a.x) * k, z = a.z + (to.z - a.z) * k, y = Math.max(-.6, hAt(x, z)); if (i === 0) { top.push(new THREE.Vector3(x, y + 1.6, z)); continue; } pg.push(new THREE.CylinderGeometry(.075, .12, 6, 8).translate(x, y + 2.8, z)); const an = Math.atan2(to.x - a.x, to.z - a.z); pg.push(box(1.5, .1, .12).rotateY(an).translate(x, y + 5.4, z)); top.push(new THREE.Vector3(x, y + 5.5, z)); }
+  const g = new THREE.Group(); scene.add(g); const fl = Math.hypot(from.x, from.z) || 1, to = new THREE.Vector3(from.x / fl * 6, 0, from.z / fl * 6), a = from.clone(), L = Math.hypot(a.x - to.x, a.z - to.z), n = Math.max(2, Math.round(L / 13)), solids = [], top = [], pg = [], wire = [], P = [], K = [];
+  for (let i = 0; i <= n; i++) { const k = i / n, x = a.x + (to.x - a.x) * k, z = a.z + (to.z - a.z) * k, y = Math.max(-.6, hAt(x, z)); if (i === 0) { top.push(new THREE.Vector3(x, y + 1.6, z)); continue; } solids.push(round(x, z, .13, y + 5.8)); pg.push(new THREE.CylinderGeometry(.075, .12, 6, 8).translate(x, y + 2.8, z)); const an = Math.atan2(to.x - a.x, to.z - a.z); pg.push(box(1.5, .1, .12).rotateY(an).translate(x, y + 5.4, z)); top.push(new THREE.Vector3(x, y + 5.5, z)); }
   g.add(mk(merge(pg), std('#4d3b2c', .95)));
   const S = 14; let d = 0; for (let i = 0; i < n; i++) for (let j = 0; j < S; j++) { const at = k => { const v = top[i].clone().lerp(top[i + 1], k); v.y -= 4 * k * (1 - k) * .9; return v; }; const p = at(j / S), q = at((j + 1) / S), l = p.distanceTo(q); wire.push([p, q, d, d + l]); d += l; }
   const mat = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, uniforms: { t: U.t, on: { value: 0 }, grow: { value: 0 } }, vertexShader: 'attribute float d;attribute vec3 q;attribute float s;varying float vd;varying float vz;void main(){vd=d;vec4 a=viewMatrix*vec4(position,1.),b=viewMatrix*vec4(q,1.);vec2 k=normalize((b.xy/-b.z-a.xy/-a.z)*vec2(1.)+1e-5);a.xy+=vec2(-k.y,k.x)*s*max(.028,-a.z*.0011);vz=-a.z;gl_Position=projectionMatrix*a;}', fragmentShader: 'uniform float t,on,grow;varying float vd;varying float vz;void main(){if(vd>grow)discard;float p=pow(max(0.,sin(vd*.42-t*7.)),14.);gl_FragColor=vec4(mix(vec3(.02,.022,.028),vec3(6.,3.2,1.0),p*on),1.);}' });
   const I = [], dd = [], qq = [], ss = []; wire.forEach(([p, q, d0, d1], i) => { const e = q.clone().sub(p), pe = q.clone().add(e), b = i * 4; P.push(...p.toArray(), ...p.toArray(), ...q.toArray(), ...q.toArray()); qq.push(...q.toArray(), ...q.toArray(), ...pe.toArray(), ...pe.toArray()); dd.push(d0, d0, d1, d1); ss.push(1, -1, 1, -1); I.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); });
   const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); wg.setAttribute('q', new THREE.Float32BufferAttribute(qq, 3)); wg.setAttribute('d', new THREE.Float32BufferAttribute(dd, 1)); wg.setAttribute('s', new THREE.Float32BufferAttribute(ss, 1)); wg.setIndex(I); const wm = new THREE.Mesh(wg, mat); wm.frustumCulled = false; g.add(wm);
-  return { g, len: d, mat, done: false };
+  return { g, len: d, mat, solids, done: false };
 }
 
 // 바람결: 바람을 따라 흐르는 가는 빛줄기. 바람이 센 곳일수록 길고 또렷하다.

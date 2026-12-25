@@ -6,7 +6,7 @@ import { headAt, sunAt, output, demand, windAt, windK } from './sim.js';
 import { VENTS } from './ride.js';
 import { heightK } from './fly.js';
 import { TYPES } from './regions.js';
-import { makeSoot, SKIN } from './sootart.js'; import { makeBoss } from './bossart.js';
+import { makeSoot, SKIN } from './sootart.js'; import { makeBoss } from './bossart.js'; import { round } from './solid.js';
 import { mk, std } from './build3d.js';
 import { COACH, TROUBLE } from './play.js';
 import { $, NAME, COL } from './ui.js';
@@ -77,7 +77,7 @@ export function makeSootGame(X) {
     else if ((q.shy = Math.max(0, (q.shy || 0) - dt)) <= 0 && (B || q.tmp || Math.hypot(q.x - q.hx, q.z - q.hz) < 22) && d < (q.mad ? 22 : 11) && up < 4 && !S.hold && big.inv <= 0 && S.mode === 'walk' && (B || q.tmp || Math.hypot(P.x, P.z) > 17)) { q.mad = 1; want = Math.atan2(dx, dz); sp = (q.k > 1 ? 3.6 : 4.3) + (B ? 1 : 0); if (d < 1 + q.k * .35 && up < 1.6) { hit(q.x, q.z); q.stun = 1; q.shy = B ? 2.5 : 7; // 빛을 빼앗으면 한동안 물러난다
       q.vx = -dx * 3; q.vz = -dz * 3; } }
     else { q.mad = 0; if ((q.wt -= dt) < 0) { q.wt = rnd(2, 5); q.wx = q.hx + rnd(-5, 5); q.wz = q.hz + rnd(-5, 5); } const r = Math.hypot(q.wx - q.x, q.wz - q.z); if (r > .6) { want = Math.atan2(q.wx - q.x, q.wz - q.z); sp = r > 12 ? 3 : 1.2; } }
-    if (sp) { q.a += ang(want - q.a) * Math.min(1, dt * 6); const nx = q.x + Math.sin(q.a) * sp * dt, nz = q.z + Math.cos(q.a) * sp * dt; if (hAt(nx, nz) > .5) { q.x = nx; q.z = nz; } else q.a += 2; } else q.a += ang((d < 14 ? Math.atan2(dx, dz) : q.a) - q.a) * Math.min(1, dt * 3);
+    if (sp) { q.a += ang(want - q.a) * Math.min(1, dt * 6); const nx = q.x + Math.sin(q.a) * sp * dt, nz = q.z + Math.cos(q.a) * sp * dt; if (hAt(nx, nz) > .5) { q.x = nx; q.z = nz; } else q.a += 2; X.solid(q, .45 * q.k); } else q.a += ang((d < 14 ? Math.atan2(dx, dz) : q.a) - q.a) * Math.min(1, dt * 3);
     // 자연의 힘이 센 곳으로 끌려 나오면 저절로 흩어진다
     const f = q.pyl || B ? 0 : power(q.x, q.z); q.melt = cl(q.melt + (f > .62 ? dt / (REG.id === 'plain' ? 3.2 : 1.8) : -dt * .5), 0, 1); if (q.melt > .15 && Math.random() < dt * 14) smoke(q.x, q.y + .7, q.z, 1, .22, 1.6, 1.4); if (q.melt >= 1) return clear(q, d < 30 ? FORCE[REG.id].gone : '');
     const hop = REG.id === 'coast' ? .35 + Math.sin(q.t * 2.4) * .12 : Math.abs(Math.sin(q.t * (sp > 2 ? 8 : 3.4))) * (sp > 2 ? .32 : .1); q.y = Math.max(0, hAt(q.x, q.z)); q.m.g.position.set(q.x, q.y + .55 * q.k + hop, q.z); q.m.g.rotation.y = q.a; const s = 1 - q.melt * .55, w = 1 + Math.sin(q.t * 7) * .035; q.m.g.scale.set(s * w, s * (2 - w), s * w); if (Math.random() < dt * 1.3 && d < 35) smoke(q.x, q.y + 1.1 * q.k, q.z, 1, .15 * q.k, .3, .9);
@@ -180,6 +180,7 @@ export function makeSootGame(X) {
   return { todo, names: Object.values(BOSS).map(b => b.name), done() { B.veil.visible = false; B.beams.forEach(b => b.visible = false); B.py.forEach(p => W.g.remove(p.g)); list = [...(W.back || [])]; big.hp = MAXHP; B = null; askBtn(); $('#boss').hidden = true; document.body.classList.remove('fight'); }, load, step, flash, newDay, guard, unguard, start, fire, get left() { return left(); }, get total() { return total(); }, get B() { return B; }, get list() { return list; }, get light() { return big.light; }, set light(v) { big.light = v; }, power,
     get label() { return !B && pw > .3 && big.light < 5 ? FORCE[REG.id].on : ''; }, force: () => FORCE[REG.id],
     near() { if (!B || B.won) return null; const p = B.py.find(p => Math.hypot(P.x - p.x, P.z - p.z) < 3.6); return p ? { pyl: p, n: p.soot ? '그을음이 붙어 있다' : p.jam ? `${PYFIX(p)} ${4 - p.jam}/3` : p.on ? `${nm(p.t)} 끊기` : p.pot < 40 ? '전기가 오지 않는다' : `${nm(p.t)} 잇기` } : null; },
+    get solids() { return B ? B.py.map(p => p.solid ??= round(p.x, p.z, .75, p.y + 4)) : []; },
     ask, eat, get hp() { return big.hp; }, set hp(v) { big.hp = v; }, hit, blocks: q => list.some(e => !e.dead && Math.hypot(e.x - q.x, e.z - q.z) < 7),
     save: () => ({ hp: big.hp, k: list.filter(q => !q.tmp).map(q => q.dead ? 0 : 1) }), restore(m) { const a = m.k || m; big.hp = m.hp || MAXHP; list.forEach((q, i) => { if (a[i] === 0) { q.dead = true; W.g.remove(q.m.g); } }); count(); } };
 }
