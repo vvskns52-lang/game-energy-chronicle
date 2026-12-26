@@ -75,13 +75,13 @@ export const powerKW = v => v < 3 ? 0 : v >= 25 ? 0 : 2000 * Math.min(1, (v / 12
 
 const C = h => new THREE.Color(h);
 const cSand = C('#b9a27c'), cG1 = C('#6f9a3c'), cG2 = C('#93a84a'), cG3 = C('#4d7f3e'), cRock = C('#5f676c'), cRock2 = C('#8c8c84'), cPath = C('#a48a66'), cBed = C('#5b6a5a');
-const cSnow = C('#e4ebf0'), cAsh = C('#33302f'), cWarmG = C('#5c5a3a'), cRice = [C('#a89a3c'), C('#7f9440'), C('#bfa548'), C('#6b8a3c')], cBund = C('#6f7a3a'), cBare = C('#8d8468'), cDk = C('#3c5a34');
+ const cSnow = C('#e4ebf0'), cAsh = C('#33302f'), cWarmG = C('#5c5a3a'), cRice = [C('#a89a3c'), C('#7f9440'), C('#bfa548'), C('#6b8a3c')], cBund = C('#6f7a3a'), cBare = C('#8d8468'), cDk = C('#3c5a34');
 export function landColor(x, z, y, sl, out) {
   const id = REG.id, n = fbm(x * .05 + 40, z * .05), n2 = noise(x * .6, z * .6), sn = id === 'volcano';
   out.copy(cG1).lerp(cG2, ss(.4, .68, n)).lerp(cG3, forest(x, z) * .8 + (n2 - .5) * .2); if (id === 'valley') out.lerp(cDk, .45);
   out.lerp(cG2, ss(14, 28, y) * .45); let melt = 0;
   if (id === 'plain') { const f = FIELD(x, z), [i, j, e] = plot(x, z); if (f > 0) { const c = cRice[Math.floor(hash(i * 3.1, j * 1.7) * 4)]; out.lerp(c, f * .9); out.lerp(cBund, f * (1 - ss(.4, .9, e)) * .8); } out.lerp(cBare, ss(-44, -50, z) * ss(-104, -90, z) * ss(-40, -32, x) * ss(92, 80, x) * (.55 + .5 * n2)); }
-  const st = noise(y * .9 + n * 5, n2 * .6), r = ss(.98, 1.16, sl + (n2 - .5) * .45 + (n - .5) * .5); if (r > 0) out.lerp(st > .5 ? cRock2 : cRock, r);
+  const st = noise(y * .9 + n * 5, n2 * .6), r = ss(.98, 1.16, sl + (n2 - .5) * .45 + (n - .5) * .5); landColor.rock = r; out.lerp(st > .5 ? cRock2 : cRock, r * .25); // 바위는 셰이더가 무늬를 입혀 그린다
   if (sn) { melt = ss(72, 118, heatAt(x, z) + (n2 - .5) * 34); out.lerp(cSnow, (1 - melt) * (1 - ss(.75, 1.0, sl + (n2 - .5) * .5) * .9)); out.lerp(cAsh, melt * .55 + ss(.85, 1.1, sl) * .4); out.lerp(cWarmG, melt * .35 * n2); }
   if (id === 'coast') { out.lerp(cSand, 1 - ss(1.1, 2.3, y + (n2 - .5) * .6)); out.lerp(cBed, 1 - ss(-2.5, .2, y)); }
   if (id === 'valley') { const d = Math.abs(x - riverX(z)) + (n2 - .5) * 1.4; out.lerp(cRock2, (1 - ss(3.6, 6.6, d)) * .85); }
@@ -89,14 +89,16 @@ export function landColor(x, z, y, sl, out) {
   out.offsetHSL(0, 0, (n2 - .5) * .035); landColor.bare = sn ? 1 - melt * .5 : id === 'valley' ? 1 - ss(5, 8, Math.abs(x - riverX(z))) : 0; return p;
 }
 export let heightTex = null;
-export function buildTex() {
-  const d = new Uint16Array(N * N * 4), e = new Uint16Array(N * N * 4), hf = THREE.DataUtils.toHalfFloat, c = new THREE.Color();
+export function buildTex(TN = 512) {
+  const d = new Uint16Array(N * N * 4), e = new Uint8Array(TN * TN * 4), hf = THREE.DataUtils.toHalfFloat, c = new THREE.Color();
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = (i / (N - 1) - .5) * WORLD, z = (j / (N - 1) - .5) * WORLD, y = at(i, j), sl = slopeAt(x, z), k = (j * N + i) * 4, p = landColor(x, z, y, sl, c);
-    const dens = ss(1.6, 2.6, y) * (1 - ss(.7, .95, sl)) * (1 - p) * (1 - landColor.bare);
-    d[k] = hf(y); d[k + 1] = hf(dens); d[k + 2] = hf(windBase(x, z)); d[k + 3] = hf(1); e[k] = hf(c.r); e[k + 1] = hf(c.g); e[k + 2] = hf(c.b); e[k + 3] = hf(1);
+    const dens = ss(1.6, 2.6, y) * (1 - ss(.7, .95, sl)) * (1 - p) * (1 - landColor.bare) * (REG.id === 'volcano' ? 1 - ss(118, 165, heatAt(x, z)) : 1);
+    d[k] = hf(y); d[k + 1] = hf(dens); d[k + 2] = hf(windBase(x, z)); d[k + 3] = hf(p);
   }
-  const mk = a => { const t = new THREE.DataTexture(a, N, N, THREE.RGBAFormat, THREE.HalfFloatType); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
-  if (heightTex) { heightTex.h.dispose(); heightTex.c.dispose(); } heightTex = { h: mk(d), c: mk(e) };
+  // 색은 두 배 촘촘하게. 네 번째 칸에는 바위가 드러난 정도를 담는다
+  for (let j = 0; j < TN; j++) for (let i = 0; i < TN; i++) { const x = ((i + .5) / TN - .5) * WORLD, z = ((j + .5) / TN - .5) * WORLD, k = (j * TN + i) * 4; landColor(x, z, hAt(x, z), slopeAt(x, z), c); c.convertLinearToSRGB(); e[k] = c.r * 255; e[k + 1] = c.g * 255; e[k + 2] = c.b * 255; e[k + 3] = landColor.rock * 255; }
+  const mk = (a, n, ty) => { const t = new THREE.DataTexture(a, n, n, THREE.RGBAFormat, ty); if (n === TN) t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
+  if (heightTex) { heightTex.h.dispose(); heightTex.c.dispose(); } heightTex = { h: mk(d, N, THREE.HalfFloatType), c: mk(e, TN, THREE.UnsignedByteType) };
 }
 export function setRegion(reg) { REG = reg; PATH.length = 0; PATH.push(...reg.path); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) H[j * N + i] = rawH((i / (N - 1) - .5) * WORLD, (j / (N - 1) - .5) * WORLD); calcWind(); }

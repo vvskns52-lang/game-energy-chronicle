@@ -1,6 +1,6 @@
 // 하늘·빛·안개·바다. 시간대(노을 → 밤 → 폭풍 → 새벽)를 부드럽게 섞는다.
 import * as THREE from 'three';
-import { WORLD, N } from './land.js';
+import { WORLD, N, REG } from './land.js'; import { AIR, AIR_GL, airU } from './air.js';
 export const U = { ovT: { value: null }, ovK: { value: 0 }, night: { value: 0 }, t: { value: 0 }, gust: { value: 1 }, sunDir: { value: new THREE.Vector3(-1, .2, .2).normalize() }, sunCol: { value: new THREE.Color() }, top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, warm: { value: new THREE.Color() }, star: { value: 0 }, cloud: { value: 0 }, fogD: { value: .004 }, focus: { value: new THREE.Vector3() } };
 const K = {
   dusk:  { top: '#3b5f9c', mid: '#9a93b4', hor: '#f2b48c', warm: '#ff9a4d', sun: '#ffb27a', sunI: 3.3, dir: [-.90, .20, .26], hs: '#a5b2dc', hg: '#8a7358', hi: 1.75, fog: .0030, exp: 1.2, star: .15, cloud: .5 },
@@ -31,13 +31,13 @@ export function makeEnv(scene, renderer) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: uni, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w*.99999;}', fragmentShader: SKY_FN + 'varying vec3 d;void main(){gl_FragColor=vec4(skyFull(normalize(d)),1.);}' }));
   sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
   const sun = new THREE.DirectionalLight('#fff', 3), hemi = new THREE.HemisphereLight('#fff', '#444', 1); scene.add(sun, sun.target, hemi);
-  sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 260 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .06; sun.shadow.radius = 3;
+  sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 260 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .10; sun.shadow.radius = 3.6;
   scene.fog = new THREE.FogExp2('#fff', .004);
 
   // 바다
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1800).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, uniforms: { ...uni, ovT: U.ovT, ovK: U.ovK, hT: { value: null }, fogD: U.fogD, gust: U.gust },
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1800).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, uniforms: { ...uni, ...airU(), ovT: U.ovT, ovK: U.ovK, hT: { value: null }, fogD: U.fogD, gust: U.gust },
     vertexShader: 'varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
-    fragmentShader: SKY_FN + `varying vec3 w;uniform sampler2D hT;uniform float fogD,gust;${OV}
+    fragmentShader: SKY_FN + `varying vec3 w;uniform sampler2D hT;uniform float fogD,gust;${OV}${AIR_GL}
     float wv(vec2 p){return fb(p*.11+vec2(-t*.16*gust,t*.05))*.9+fb(p*.42+vec2(-t*.42*gust,-t*.11))*.38+vn(p*1.7+vec2(-t*1.3*gust,t*.4))*.09;}
     void main(){vec3 V=cameraPosition-w;float L=length(V);V/=L;float e=.35;vec2 p=w.xz;float a=wv(p);float fade=1./(1.+L*.012);
      vec3 n=normalize(vec3((a-wv(p+vec2(e,0.)))/e*fade*1.1,1.,(a-wv(p+vec2(0.,e)))/e*fade*1.1));
@@ -48,7 +48,7 @@ export function makeEnv(scene, renderer) {
      vec3 hv=normalize(V+sunDir);c+=sunCol*pow(max(dot(n,hv),0.),260.)*2.2*fade*2.;
      float band=sin(dep*5.2-t*1.1+a*7.);float foam=smoothstep(.55,1.,band)*smoothstep(1.5,.1,dep)*.75+smoothstep(.35,.02,dep)*.9;foam*=.45+.9*vn(p*2.6+t*.3);
      foam+=smoothstep(.80,.98,a*.78)*.35*gust*fade; c=mix(c,(hor*.6+mid*.6+sunCol*.10),clamp(foam,0.,1.)*.8);
-     c=overlay(c,w);float f=1.-exp(-fogD*fogD*L*L);vec3 vd=-V;vd.y=max(vd.y,0.01);c=mix(c,skyBase(vd),f);
+     c=overlay(c,w);float f=1.-(1.-airH(w))*exp(-fogD*fogD*L*L);vec3 vd=-V;vd.y=max(vd.y,0.01);c=mix(c,skyBase(vd),f);
      gl_FragColor=vec4(c,mix(1.,smoothstep(0.,.5,dep)*.9+.1,inn));}` }));
   sea.position.y = .0; sea.renderOrder = 1; scene.add(sea);
 
@@ -58,8 +58,11 @@ export function makeEnv(scene, renderer) {
   function apply() {
     for (const k of keys) out[k].setRGB(0, 0, 0); for (const k of nums) out[k] = 0; for (const p in cur.w) { const q = cur.w[p]; if (!q) continue; for (const k of keys) { out[k].r += K[p][k].r * q; out[k].g += K[p][k].g * q; out[k].b += K[p][k].b * q; } for (const k of nums) out[k] += K[p][k] * q; }
     U.top.value.copy(out.top); U.mid.value.copy(out.mid); U.hor.value.copy(out.hor); U.warm.value.copy(out.warm); U.sunDir.value.copy(cur.dir).normalize(); sun.color.copy(out.sun); sun.intensity = out.sunI * (cur.sunF ?? 1); U.sunCol.value.copy(sun.color).multiplyScalar(sun.intensity * .42); hemi.color.copy(out.hs); hemi.groundColor.copy(out.hg); hemi.intensity = out.hi * (cur.build ? 1.25 : 1);
-    U.star.value = out.star; U.cloud.value = out.cloud; U.fogD.value = out.fog * (cur.build ? .35 : 1); renderer.toneMappingExposure = out.exp; scene.fog.density = U.fogD.value; scene.fog.color.copy(U.hor.value).lerp(U.mid.value, .55);
+    U.star.value = out.star; U.cloud.value = out.cloud; U.fogD.value = out.fog * (cur.build ? .35 : 1); renderer.toneMappingExposure = out.exp; scene.fog.density = U.fogD.value; scene.fog.color.copy(U.hor.value).lerp(U.mid.value, .55 + .35 * (cur.w.dawn || 0)); air();
   }
+  // 낮은 곳에 고이는 안개: 새벽과 밤, 비 올 때 짙고 한낮에는 엷다. 지역마다 고이는 높이가 다르다
+  const FOG = { coast: [1.5, .22, .7], valley: [4, .12, .8], plain: [4.4, .30, 1.2], volcano: [5, .15, .8] };
+  function air() { const [y, k, m] = FOG[REG?.id] || FOG.coast, c = cur.w; AIR.h.x = y; AIR.h.y = k; AIR.h.z = m * (.0012 + .0105 * (c.dawn || 0) + .0045 * (c.dusk || 0) + .0062 * (c.night || 0) + .008 * (c.rain || 0) + .009 * (c.storm || 0)) * (cur.build ? .12 : 1); AIR.h.w = REG?.snow ? 1 : 0; const s = U.sunDir.value, w = U.warm.value, n = 1 - (c.night || 0) * .8; AIR.s.x = s.x; AIR.s.y = s.y; AIR.s.z = s.z; const q = U.hor.value; AIR.c.x = (w.r + q.r) * .5 * n; AIR.c.y = (w.g + q.g) * .5 * n; AIR.c.z = (w.b + q.b) * .5 * n; }
   const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   // 시각(h)과 날씨(st: 비바람 0~1)로 하늘을 정한다. sunAt이 해의 방향을 알려 준다.
   function time(h, st, sunAt, build) {
