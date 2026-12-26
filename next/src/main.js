@@ -15,13 +15,14 @@ import { REGIONS, TYPES, SAMPLE } from './regions.js';
 import * as Sim from './sim.js';
 import { $, COL, NAME, ORDER, hm, chart, bars, dark } from './ui.js';
 import { linkPage, balance } from './link.js';
-import island from './img/island.jpg'; import { makeSootGame, EAT, SOOT_HELP, PRESET } from './soot.js'; import { shapeOf } from './bossart.js'; import { push, round, slab, clearTo } from './solid.js';
+import island from './img/island.jpg'; import { makeSootGame, EAT, SOOT_HELP, PRESET } from './soot.js'; import { shapeOf } from './bossart.js'; import { push, round, slab, clearTo } from './solid.js'; import { COW } from './cow.js';
 document.documentElement.style.setProperty('--island', 'url(' + island + ')');
 import i1 from './img/coast.jpg'; import i2 from './img/valley.jpg'; import i3 from './img/plain.jpg'; import i4 from './img/volcano.jpg';
 const IMG = [i1, i2, i3, i4], qs = new URLSearchParams(location.search), low = qs.get('q') === 'low';
 // 손가락으로 쓰는 기기. 키보드가 달린 태블릿이나 크롬북은 처음 손을 댈 때 바뀐다
 let touch = matchMedia('(pointer:coarse)').matches;
 const Q = low || touch ? { grass: 22000, grassR: 52, trees: 200, leaf: 34, lights: 2, shadow: true, sm: 1024, pr: 1.15 } : { grass: 95000, grassR: 64, trees: 330, leaf: 52, lights: 4, shadow: true, sm: 2048, pr: 1.75 };
+if (Q.leaf < 40) COW.cell = .07;
 let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); } catch (e) { $('#fail').hidden = false; $('#load').hidden = true; throw e; }
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NeutralToneMapping; let PR = Math.min(devicePixelRatio, Q.pr); $('#gl').append(renderer.domElement);
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(48, 1, .12, 1500), env = makeEnv(scene, renderer); env.sun.shadow.mapSize.set(Q.sm, Q.sm); if (Q.sm < 2048) env.sun.shadow.radius = 2; // 그림자 지도가 작으면 덜 번지게 해야 점무늬가 안 보인다
