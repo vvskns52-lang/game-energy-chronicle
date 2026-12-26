@@ -14,6 +14,8 @@ export function makeGlider() {
   for (const e of [-1, 1]) { const q = [], n = 10, ix = []; for (let i = 0; i <= n; i++) { const v = i / n, w = .045 * (1 - v * .5), y = .12 + Math.sin(v * 7) * .05 - v * .25, z = -.2 - v * 1.5; q.push(e * 1.4 - w, y, z, e * 1.4 + w, y, z); if (i < n) { const k = i * 2; ix.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } } const t = new THREE.BufferGeometry(); t.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); t.setIndex(ix); t.computeVertexNormals(); g.add(mk(t, std('#e8a33c', .9, { side: THREE.DoubleSide }))); }
   g.visible = false; return g;
 }
+// 줄 탈 때 잡는 도르래 손잡이. 밧줄은 발에서 1.98 m 위를 지난다
+export function makeTrolley() { const g = new THREE.Group(), w = std('#7a5236', .85), s = std('#5c636a', .5, { metalness: .5 }), V = (x, y, z) => new THREE.Vector3(x, y, z); g.add(mk(new THREE.CylinderGeometry(.02, .02, .5, 8).rotateZ(1.5708).translate(0, 1.45, .16), w), mk(new THREE.CylinderGeometry(.06, .06, .03, 16).rotateZ(1.5708).translate(0, 2.07, 0), s)); for (const e of [-1, 1]) g.add(mk(new THREE.TubeGeometry(new THREE.LineCurve3(V(e * .025, 2.07, 0), V(e * .06, 1.45, .16)), 1, .008, 6), s)); g.visible = false; return g; }
 // 접어서 등에 멘 연
 export function makeRoll() { const g = new THREE.Group(), cy = (r, h, y, c) => mk(new THREE.CylinderGeometry(r, r, h, 14).translate(0, y, 0), std(c, .9)); g.add(cy(.055, .78, 0, '#e9dcc0'), cy(.058, .12, .2, '#2f8f8a'), cy(.058, .12, -.2, '#2f8f8a'), cy(.062, .03, .07, '#e8a33c'), cy(.062, .03, -.07, '#e8a33c'), cy(.014, .96, 0, '#7a5236')); g.rotation.z = 1.05; g.visible = false; return g; }
 // 땅에서 up미터 위의 바람은 기둥 높이 60미터 바람의 몇 배인가(시설 맞추기의 기둥 높이와 같은 식)
