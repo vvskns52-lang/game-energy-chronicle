@@ -1,9 +1,9 @@
 // 발전·저장 시설과 지역마다 다른 것들(냇물, 축사, 온천, 김, 새로 생기는 건물)
 import * as THREE from 'three';
 import { box, std, mk, merge, strip, tex, makeTurbine } from './build3d.js';
-import { hAt, REG, riverX, riverY, HEAT, heatAt, WORLD } from './land.js';
+import { hAt, pathDist, REG, riverX, riverY, HEAT, heatAt, WORLD } from './land.js';
 import { U, SKY_FN } from './env.js'; import { AIR_GL, airU, snowOn } from './air.js'; import { rippleTex, rocky } from './surface.js';
-import { R } from './flora.js'; import { makeCow } from './cow.js';
+import { R } from './flora.js'; import { makeHerd } from './cow.js';
 import { NOISE } from './splash.js'; import { PIER, SPRING, BARN } from './sim.js'; import { round, slab, pipe } from './solid.js';
 const cyl = (a, b, h, x = 0, y = 0, z = 0, n = 24) => new THREE.CylinderGeometry(a, b, h, n).translate(x, y, z);
 const M = {}; const mat = (k, f) => M[k] ??= f();
@@ -49,16 +49,15 @@ function makeRiver(g, rocks) { const P = [], F = [], I = [], W = 5; let n = 0, L
 
 // ── 지역 풍경 ──
 export function makePlace(g, land) {
-  const up = [], blocks = [], solids = [], at = (x, z) => { const q = new THREE.Group(); q.position.set(x, hAt(x, z), z); g.add(q); return q; }, steam = (...v) => { const f = makeSteam(...v); up.push(dt => f(dt)); };
+  let herd; const up = [], blocks = [], solids = [], at = (x, z) => { const q = new THREE.Group(); q.position.set(x, hAt(x, z), z); g.add(q); return q; }, steam = (...v) => { const f = makeSteam(...v); up.push(dt => f(dt)); };
   if (REG.id === 'coast') { const b = new THREE.Group(); b.position.set(-63, .1, 10.6); b.rotation.y = .1; g.add(b); const s = new THREE.Shape(); s.moveTo(-3.4, .9); s.quadraticCurveTo(-3, -.5, -1.6, -.6); s.lineTo(2.6, -.6); s.quadraticCurveTo(3.4, -.4, 3.6, 1.2); s.lineTo(-3.4, .9); const h = new THREE.ExtrudeGeometry(s, { depth: 1.5, bevelEnabled: true, bevelSize: .28, bevelThickness: .5, bevelSegments: 4 }).translate(0, 0, -.75); b.add(mk(h, std('#2f6276', .5))); b.add(mk(merge([box(1.7, 1.5, 1.5, -1.2, 1.55, 0), box(2, .14, 1.8, -1.2, 2.35, 0)]), white()), mk(merge([box(1.75, .5, 1.2, -1.2, 1.8, 0), box(1.2, .5, 1.55, -1.2, 1.8, 0)]), dark()), mk(cyl(.05, .07, 3.2, .7, 2.2, 0, 8), wood())); up.push((dt, t) => { b.position.y = .1 + Math.sin(t * 1.1) * .09 * Math.min(3, U.gust.value + .5); b.rotation.z = Math.sin(t * .9) * .03; b.rotation.x = Math.sin(t * 1.3) * .04; }); }
   if (REG.id === 'valley') { makeRiver(g, land.rocks); }
   if (REG.id === 'plain') { const q = at(...BARN); q.rotation.y = .5; const s = new THREE.Shape([[-5, 0], [5, 0], [5, 3], [0, 5.4], [-5, 3]].map(p => new THREE.Vector2(...p))); q.add(mk(new THREE.ExtrudeGeometry(s, { depth: 13, bevelEnabled: false }).translate(0, 0, -6.5), std('#94553f', .85))); const len = Math.hypot(5, 2.4) + .6; for (const e of [-1, 1]) q.add(mk(box(len, .18, 14.2).rotateZ(-e * Math.atan2(2.4, 5)).translate(e * 2.65, 4.3, 0), roofM())); q.add(mk(box(3, 2.7, .15, 0, 1.4, 6.55), wood()), mk(cyl(1.6, 1.6, 7, -7.6, 3.5, -2), white()), mk(new THREE.SphereGeometry(1.62, 20, 10, 0, 6.3, 0, 1.6).translate(-7.6, 7, -2), steel())); blocks.push([...BARN, 9]); { const [bx, bz] = BARN, c = Math.cos(.5), s = Math.sin(.5), y = hAt(bx, bz); solids.push(slab(bx, bz, 10.1, 13.2, .5, y + 5.4), round(bx - 7.6 * c - 2 * s, bz + 7.6 * s - 2 * c, 1.62, y + 8.6)); }
     for (let i = 0; i < 45; i++) R(); // 나무 자리와 균형이 그대로이도록 예전 난수 차례를 지킨다
-    // 소 일곱: 서서 풀을 뜯는 소, 엎드린 소 둘, 송아지 하나
-    for (let i = 0; i < 7; i++) { const a = i * .9 + 2.2, r = 10.5 + R() * 5, x = BARN[0] + Math.cos(a) * r, z = BARN[1] + Math.sin(a) * r, c = at(x, z), ca = R() * 6, kind = i === 2 || i === 5 ? 'lie' : 'stand', k = i === 6 ? .62 : 1; c.rotation.y = ca; solids.push(slab(x + Math.sin(ca) * .4 * k, z + Math.cos(ca) * .4 * k, .95 * k, 2.8 * k, ca, hAt(x, z) + (kind === 'lie' ? .95 : 1.6 * k))); const cow = makeCow({ coat: [0, 2, 1, 0, 1, 0, 2][i], seed: i + 1, kind, calf: i === 6, p: R() * 6 }); cow.g.scale.setScalar(k); c.add(cow.g); up.push((dt, t) => cow.pose(t)); } }
+    const cows = []; for (let i = 0; i < 7; i++) { const a = i * .9 + 2.2, r = 10.5 + R() * 5, x = BARN[0] + Math.cos(a) * r, z = BARN[1] + Math.sin(a) * r, ca = R() * 6; cows.push([x, z, ca, R() * 6]); } herd = makeHerd(g, cows, BARN, hAt, pathDist, solids); }
   if (REG.id === 'volcano') { HEAT.forEach(([x, z]) => { for (let i = 0; i < 3; i++) { const a = i * 2.1 + x, u = x + Math.cos(a) * 3.4, v = z + Math.sin(a) * 3.4; steam(g, u, hAt(u, v) + .1, v, 8, 1.1, 5); } }); steam(g, 58, hAt(58, -112) + 3, -112, 14, 9, 3.4);
     const q = at(...SPRING); q.add(mk(new THREE.TorusGeometry(3.4, .5, 8, 26).rotateX(1.57).scale(1, .8, .85).translate(0, .2, 0), std('#58524d', .95))); const w = new THREE.Mesh(new THREE.CircleGeometry(3.3, 30).rotateX(-1.57).scale(1, 1, .85), new THREE.MeshStandardMaterial({ color: '#5fb0ab', roughness: .4 })); w.position.y = .32; q.add(w); for (const [u, v, k] of [[-1.5, -.6, .85], [1.3, .7, 1], [.2, -1.5, .7]]) steam(q, u, .3, v, 9, k, 3.2); blocks.push([...SPRING, 5]); solids.push(slab(SPRING[0], SPRING[1], 5.4, 6.4, 0, hAt(...SPRING) + .7), slab(SPRING[0], SPRING[1], 7.8, 3.6, 0, hAt(...SPRING) + .7)); }
-  return { blocks, solids, update: (dt, t) => up.forEach(f => f(dt, t)) };
+  return { blocks, solids, herd, update: (dt, t, X) => { up.forEach(f => f(dt, t)); herd?.step(dt, t, X); } };
 }
 
 // ── 시설: { g, update(dt, 가동률 0~1, 바람, 저장량 0~1, o) } ──
