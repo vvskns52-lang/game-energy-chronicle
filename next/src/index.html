@@ -21,6 +21,7 @@ button:enabled:active{translate:0 2px}
 #title{display:flex;flex-direction:column;justify-content:flex-end;padding:6vw;color:var(--paper);background:linear-gradient(75deg,#0e2627f7,#0e2627cd 40%,transparent 76%)}
 h1{font:700 min(8.6vw,15vh)/1.05 G,serif;letter-spacing:-.055em;text-shadow:0 4px #132d2c}
 h1 span{color:#ffd27a;margin-right:.09em;text-shadow:0 4px #132d2c,0 0 44px #ffb347b0}
+#title #slow{font-size:15px;max-width:32em;margin:22px 0 0;color:#ffd9a0}#qsel{display:flex;gap:8px;margin:8px 0 2px}#qsel button{padding:9px 18px;border-radius:4px;border:1.5px solid currentColor;background:none;color:inherit;font:inherit;cursor:pointer;opacity:.75}#qsel .on{background:#23443f;color:#fff6df;opacity:1}
 #title p{font-size:clamp(17px,1.7vw,22px);max-width:22em;margin:3vh 0 4vh;text-shadow:0 2px 3px #0c211f}
 #start{background:#ffe2a2;color:#213630;font-size:20px;padding:14px 26px;box-shadow:0 4px #98502b}
 #start:after{content:"";width:11px;height:11px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg);margin-left:14px}
@@ -150,7 +151,7 @@ canvas:not(#gl canvas){display:block;width:100%;min-width:0;background-color:#15
 }
 @media(max-height:560px){
  #note.scan .nb{gap:3px;padding:8px 14px}#note.scan canvas{height:92px}#note.scan h2{font-size:19px}#note.scan p{line-height:1.35}.sc{grid-template-columns:auto 1fr minmax(11em,auto);gap:9px}#rep .link{gap:4px 10px}.cells i{height:auto;min-height:26px}
- #title{padding:5vh 6vw}#title p{margin:12px 0 18px}#start{padding:10px 18px;font-size:17px}
+ #title{padding:5vh 6vw}#title p{margin:12px 0 18px}#title #slow{margin:14px 0 0}#start{padding:10px 18px;font-size:17px}
  #hud{--edge:10px;--left:253px;--right:192px;gap:9px}
  #heading{max-width:calc(100% - 430px);padding:4px 9px}
  #goal{font-size:17px}#sub{font-size:14px;line-height:1.25;margin-top:2px}
@@ -210,7 +211,7 @@ canvas:not(#gl canvas){display:block;width:100%;min-width:0;background-color:#15
 @media(max-height:560px){.touch #stick{width:112px;height:112px}.touch #jump,.touch #lit{width:80px;height:80px;font-size:14px;padding:4px}.touch #lit{right:calc(var(--edge) + 90px)}.touch #act{bottom:calc(var(--edge) + 92px);min-height:48px;padding:6px 14px;font-size:16px}.touch #help2{bottom:calc(var(--edge) + 146px);min-height:44px}.touch #mapb{min-height:44px}.touch #dial{width:92px;top:57px}.touch #say{margin-bottom:56px}}
 
 </style></head><body><div id="gl"></div>
-<div id="title"><h1><span>온</span>섬</h1><p><!--BASE-->불이 꺼진 온섬에 네 마을이 남았다. 바람과 물, 햇빛과 땅속 열로 하루 24시간 불을 지켜라.<!--/BASE--><!--MON-->옛 석탄 발전소의 매연이 그을음이 되어 네 마을의 전기를 빼먹는다. 바람과 물, 햇빛과 땅속 열로 불을 지키고 매연의 우두머리를 물리쳐라.<!--/MON--></p><button class="go" id="start">섬으로 들어가기</button></div>
+<div id="title"><h1><span>온</span>섬</h1><p><!--BASE-->불이 꺼진 온섬에 네 마을이 남았다. 바람과 물, 햇빛과 땅속 열로 하루 24시간 불을 지켜라.<!--/BASE--><!--MON-->옛 석탄 발전소의 매연이 그을음이 되어 네 마을의 전기를 빼먹는다. 바람과 물, 햇빛과 땅속 열로 불을 지키고 매연의 우두머리를 물리쳐라.<!--/MON--></p><button class="go" id="start">섬으로 들어가기</button><p id="slow" hidden>이 브라우저는 그래픽 가속이 꺼져 있어 화면이 많이 끊긴다. 크롬이나 엣지의 설정에서 ‘시스템’을 열고 ‘그래픽 가속 사용’을 켠 뒤 브라우저를 다시 열자.</p></div>
 <div id="map" class="page" hidden><div class="in"><h2>네 마을의 불이 꺼져 있다</h2><div id="regs"></div><!--MON--><button class="go" id="duel">우두머리와 바로 겨루기</button><!--/MON--><div class="btns"><button class="go" id="linkb" hidden>네 마을을 전선으로 잇기</button><button class="txt" id="len"></button><button class="txt" id="all">네 지역 모두 열기</button><button class="txt" id="wipe">처음부터 다시 하기</button><button class="txt snd"></button></div></div></div>
 <div id="hud" hidden><div id="tags"></div><div id="top" class="sh"><div id="heading"><div id="goal"></div><div id="sub"></div></div><ol id="todo"></ol></div><div id="rt" class="sh"><!--MON--><span id="son"></span><!--/MON--><span id="shn" hidden></span><span id="mon"></span><button class="txt snd"></button><button class="txt" id="helpb">도움말</button><button class="txt" id="out">섬 지도</button></div><div id="say" class="sh" role="status"></div>
 <div id="acts"><button class="act" id="act" hidden><kbd>E</kbd><span></span></button><!--MON--><button class="act" id="help2" hidden><kbd>Q</kbd><span></span></button><button class="act" id="lit"><kbd>F</kbd><span>빛 비추기</span></button><!--/MON--><button class="act" id="jump"><kbd>Space</kbd><span>뛰어오르기</span></button><button class="act" id="mapb"><kbd>Tab</kbd><span>시설 세우러 가기</span></button></div>
