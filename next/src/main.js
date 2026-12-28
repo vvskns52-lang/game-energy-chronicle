@@ -20,7 +20,7 @@ const IMG = [i1, i2, i3, i4], qs = new URLSearchParams(location.search), low = q
 // 손가락으로 쓰는 기기. 키보드가 달린 태블릿이나 크롬북은 처음 손을 댈 때 바뀐다
 let touch = matchMedia('(pointer:coarse)').matches;
 const SK = MON ? 'onseom-soot' : 'energy-chronicle-2'; let save = { open: 1, done: {} }; try { save = JSON.parse(localStorage.getItem(SK)) || save; } catch (e) { } if (Object.keys(save.done).length) save.kite = 1; const keep = () => { try { localStorage.setItem(SK, JSON.stringify(save)); } catch (e) { } };
-let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: false, depth: false, powerPreference: 'high-performance' }); } catch (e) { $('#fail').hidden = false; $('#load').hidden = true; throw e; }
+let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); } catch (e) { $('#fail').hidden = false; $('#load').hidden = true; throw e; }
 // 화질 고르기. 태블릿과 내장 그래픽 노트북은 가벼운 화면으로 시작한다. 고른 값(save.q)이나 ?q=low, ?q=high가 있으면 그대로 따른다
 const gpu = (() => { try { const c = renderer.getContext(), e = c.getExtension('WEBGL_debug_renderer_info'); return String(c.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : c.RENDERER)); } catch (e) { return ''; } })();
 const noGpu = /swiftshader|basic render|llvmpipe|softpipe|software/i.test(gpu), weak = noGpu || /intel(?!.*\barc\b)|\buhd\b|\biris\b|radeon(\(tm\))?( vega \d+)? graphics|vega \d+ (mobile )?graphics|mali|adreno|powervr/i.test(gpu);
@@ -71,7 +71,7 @@ const known = (x, z) => seen[idx(x, z)] > .5;
 // ── 지역 불러오기 ──
 const FACE = {}; function wipe(g) { scene.remove(g); g.traverse(o => { if (o.geometry && !o.isSkinnedMesh && !o.isSprite) o.geometry.dispose(); }); }
 function load(i) {
-  skip = 3; slow = 0; if (W) { wipe(W.g); S.list.forEach(o => { wipe(o.v.g); wipe(o.line.g); o.zip && wipe(o.zip.g); }); } tags.forEach(t => t.remove()); tags.clear(); const reg = REGIONS[i]; setRegion(reg); buildTex(lite() ? 384 : 512); const g = new THREE.Group(); scene.add(g); const land = makeLand(g, Q), vil = makeVillage(g, Q), place = makePlace(g, land), grow = makeGrow(g);
+  skip = 3; slow = 0; fresh = true; if (W) { wipe(W.g); S.list.forEach(o => { wipe(o.v.g); wipe(o.line.g); o.zip && wipe(o.zip.g); }); } tags.forEach(t => t.remove()); tags.clear(); const reg = REGIONS[i]; setRegion(reg); buildTex(lite() ? 384 : 512); const g = new THREE.Group(); scene.add(g); const land = makeLand(g, Q), vil = makeVillage(g, Q), place = makePlace(g, land), grow = makeGrow(g);
   env.sea.visible = reg.id === 'coast'; env.sea.material.uniforms.hT.value = heightTex.h; vil.units.forEach(u => u.want = 0); Sim.extra.length = 0; const spots = makeSpots(g), shards = makeShards(g, reg.id), rides = makeRides(g);
   const folk = reg.people.map((p, k) => { const m = makePerson(p.who, p.tint, p.name); g.add(m.g); let [x, z] = p.at; if (reg.id === 'coast' && k === 1) { x = -47; z = 9; } m.g.position.set(x, hAt(x, z), z); m.g.rotation.y = Math.atan2(4 - x, 60 - z); return { ...p, m, x, z, x0: x, z0: z, a: m.g.rotation.y, v: 0, n: 0, wt: 2 + k }; });
   W = { i, reg, g, land, vil, place, grow, folk, spots, shards, rides, path: 0 }; Object.assign(S, { list: [], day: 0, money: reg.money, D: null, logs: [], tab: TYPES[reg.shop[0]].res, met: new Set(), rec: new Set(), walked: 0, air: 0, rode: 0, prof: null, top: null, out: null, kept: undefined, asked: 0, pick: null, ghost: null, sel: null, tries: 0 }); [P.x, P.z] = reg.start; P.a = Math.PI; C.yaw = .12; C.pitch = .17; seen.fill(0); reveal(0, 0, 40); reveal(P.x, P.z, 30); calcField(); paint(); P.y = hAt(P.x, P.z); P.air = P.fly = false; P.ride = ''; P.vy = P.roll = 0; shCount(); snapCam = true; renderer.compile && 0; if (MON) { S.boss = null; S.again = S.duel = false; S.keptK = undefined; $('#mapb').hidden = false; soot.load(W); Sim.extra.push({ day: 0, soot: 1, f: () => (S.eatN ?? soot.left) * EAT }); }
@@ -309,9 +309,10 @@ let last = 0, acc = 0, fr = 0, paused = false;
 // 눈에 덜 띄는 것(그림자 새로 고침, 먼 풀)부터 줄이고, 점의 수는 나중에 조금씩 줄인다. 여유가 생기면 다시 올린다
 // [점의 수, 그림자를 몇 장면마다 새로 그릴지(0은 없음), 풀의 양, 빛 번짐, 가장자리 다듬기]
 const LV = [[1, 2, 1, 1, 4], [1, 3, .8, 1, 0], [.9, 3, .65, 1, 0], [.8, 4, .5, 1, 0], [.7, 4, .4, 0, 0], [.6, 0, .3, 0, 0], ...(noGpu ? [[.48, 0, .2, 0, 0]] : [])];
-let lv = 0, shN = 0, shE = 2, skip = 0, slow = 0, fast = 0, cap = 0, thinK = 1; renderer.shadowMap.autoUpdate = false;
+let lv = 0, shN = 0, shE = 2, skip = 0, slow = 0, fast = 0, cap = 0, thinK = 1, fresh = false; renderer.shadowMap.autoUpdate = false;
 const setLv = to => { lv = Math.max(0, Math.min(LV.length - 1, to)); const [p, s, g, b, n] = LV[lv]; pxK = p; shE = s || 9; env.sun.castShadow = !!s; thinK = g; GU.bl.value = b; const ms = Math.min(n, MS); if (rt.samples !== ms) { rt.samples = ms; rt.dispose(); } GU.aa.value = ms ? 0 : 1; size(); }, lower = to => { if (to > lv) setLv(to); };
-const render = () => { W?.land.cull(cam, thinK); renderer.setRenderTarget(rt); renderer.render(scene, cam); if (GU.bl.value) { guard.render(renderer, rq, rt); bloom.render(renderer, null, rq); } grade.render(renderer, null, rt); };
+// 마을을 불러온 뒤 첫 장면에서는 재질 준비를 한꺼번에 맡긴다. 하나씩 차례로 기다리지 않아 빨리 켜진다
+const render = () => { W?.land.cull(cam, thinK); renderer.setRenderTarget(rt); if (fresh) { fresh = false; renderer.compile(scene, cam); } renderer.render(scene, cam); if (GU.bl.value) { guard.render(renderer, rq, rt); bloom.render(renderer, null, rq); } grade.render(renderer, null, rt); };
 function loop(n) {
   requestAnimationFrame(loop); if (paused) return; const raw = (n - last) / 1000 || .016, dt = Math.min(.05, raw); last = n; step(dt); if (!renderer.shadowMap.autoUpdate) renderer.shadowMap.needsUpdate = ++shN % shE === 0; render();
   // 창을 떠났다 오거나 마을을 불러온 직후에는 그래픽 준비로 잠깐 느리므로 3초쯤 재지 않는다. 두 번 이어서 느릴 때만 낮춘다
