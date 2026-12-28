@@ -39,7 +39,7 @@ const grade = new OutputPass(), GU = grade.uniforms; Object.assign(GU, { fl: { v
   m.fragmentShader = f.slice(0, z).replace(a, 'gl_FragColor=vec4(edge(vUv),1.);if(bl>0.)gl_FragColor.rgb+=texture2D(tB,vUv).rgb;').replace('uniform sampler2D tDiffuse;', `uniform sampler2D tDiffuse,tB;uniform float fl,sh,aa,bl;uniform vec2 px;${OKC}
 vec3 T(vec2 u){vec3 c=ok(texture2D(tDiffuse,u).rgb);return c/(1.+max(c.r,max(c.g,c.b)));}
 vec3 edge(vec2 u){vec3 m=T(u);if(aa>0.||sh>0.){const vec3 L=vec3(.299,.587,.114);vec3 A=T(u+vec2(-px.x,-px.y)),B=T(u+vec2(px.x,-px.y)),C=T(u+vec2(-px.x,px.y)),D=T(u+px);float a=dot(A,L),b=dot(B,L),c=dot(C,L),d=dot(D,L),e=dot(m,L),lo=min(e,min(min(a,b),min(c,d))),hi=max(e,max(max(a,b),max(c,d)));
-if(aa>0.&&hi-lo>max(.02,hi*.1)){vec2 g=vec2(c+d-a-b,a+c-b-d);g=clamp(g/(min(abs(g.x),abs(g.y))+max((a+b+c+d)*.03,.002)),-6.,6.)*px;vec3 p=.5*(T(u-g*.1667)+T(u+g*.1667)),q=p*.5+.25*(T(u-g*.5)+T(u+g*.5));float k=dot(q,L);m=k<lo||k>hi?p:q;}
+if(aa>0.&&hi-lo>max(.02,hi*.1)){vec2 g=vec2(c+d-a-b,a+c-b-d);g=clamp(g/(min(abs(g.x),abs(g.y))+max((a+b+c+d)*.03,.002)),-6.,6.)*px;vec3 p=.5*(T(u-g*.1667)+T(u+g*.1667)),q=p*.5+.25*(T(u-g*.5)+T(u+g*.5));float k=dot(q,L);m=e>max(max(a,b),max(c,d))*1.12?mix(m,(A+B+C+D)*.25,.6):k<lo||k>hi?p:q;}
 else if(sh>0.)m=clamp(m+(m-(A+B+C+D)*.25)*sh*.7,min(m,min(min(A,B),min(C,D))),max(m,max(max(A,B),max(C,D))));}
 return m/max(1.-max(m.r,max(m.g,m.b)),.1);}`) + 'vec3 c=gl_FragColor.rgb;float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,1.10);c+=vec3(.020,.042,.052)*(1.-smoothstep(0.,.5,l));c=mix(c,vec3(1.,.985,.90),.045);vec2 q=vUv-.5;c*=1.-dot(q,q)*.18;c+=fl;gl_FragColor=vec4(c,1.);}'; }
 grade.renderToScreen = true;
