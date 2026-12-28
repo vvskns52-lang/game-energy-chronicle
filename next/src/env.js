@@ -29,7 +29,7 @@ export const OV = `uniform sampler2D ovT;uniform float ovK;vec3 overlay(vec3 c,v
 export function makeEnv(scene, renderer) {
   const uni = { top: U.top, mid: U.mid, hor: U.hor, warm: U.warm, sunDir: U.sunDir, sunCol: U.sunCol, star: U.star, cloud: U.cloud, t: U.t };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: uni, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w*.99999;}', fragmentShader: SKY_FN + 'varying vec3 d;void main(){gl_FragColor=vec4(skyFull(normalize(d)),1.);}' }));
-  sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
+  sky.frustumCulled = false; sky.renderOrder = .7; scene.add(sky);
   const sun = new THREE.DirectionalLight('#fff', 3), hemi = new THREE.HemisphereLight('#fff', '#444', 1); scene.add(sun, sun.target, hemi);
   sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 260 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .10; sun.shadow.radius = 3.6;
   scene.fog = new THREE.FogExp2('#fff', .004);

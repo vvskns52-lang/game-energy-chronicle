@@ -1,7 +1,5 @@
 import * as THREE from 'three';
 import { makeRides, ventStep, ventLift, raftStep, cartStep, makeZip, zipStep } from './ride.js'; import { makeBurst } from './splash.js'; import { makeGlider, makeRoll, makeTrolley, heightK, makeShards, makeDraft, airStep, liftAt } from './fly.js'; import { makeMusic } from './music.js'; import { SURVEY, TUNE, TROUBLE, ASK, COACH, HELP, KITE, profile, curve, tool, gauge, best } from './play.js'; import './toon.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
@@ -22,21 +20,31 @@ const IMG = [i1, i2, i3, i4], qs = new URLSearchParams(location.search), low = q
 // 손가락으로 쓰는 기기. 키보드가 달린 태블릿이나 크롬북은 처음 손을 댈 때 바뀐다
 let touch = matchMedia('(pointer:coarse)').matches;
 const SK = MON ? 'onseom-soot' : 'energy-chronicle-2'; let save = { open: 1, done: {} }; try { save = JSON.parse(localStorage.getItem(SK)) || save; } catch (e) { } if (Object.keys(save.done).length) save.kite = 1; const keep = () => { try { localStorage.setItem(SK, JSON.stringify(save)); } catch (e) { } };
-let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); } catch (e) { $('#fail').hidden = false; $('#load').hidden = true; throw e; }
+let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: false, depth: false, powerPreference: 'high-performance' }); } catch (e) { $('#fail').hidden = false; $('#load').hidden = true; throw e; }
 // 화질 고르기. 태블릿과 내장 그래픽 노트북은 가벼운 화면으로 시작한다. 고른 값(save.q)이나 ?q=low, ?q=high가 있으면 그대로 따른다
 const gpu = (() => { try { const c = renderer.getContext(), e = c.getExtension('WEBGL_debug_renderer_info'); return String(c.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : c.RENDERER)); } catch (e) { return ''; } })();
 const noGpu = /swiftshader|basic render|llvmpipe|softpipe|software/i.test(gpu), weak = noGpu || /intel(?!.*\barc\b)|\buhd\b|\biris\b|radeon(\(tm\))?( vega \d+)? graphics|vega \d+ (mobile )?graphics|mali|adreno|powervr/i.test(gpu);
 const want = low ? 'low' : qs.get('q') === 'high' ? 'high' : save.q || (touch || weak || save.slow ? 'low' : 'high');
-const LOWQ = { grass: 22000, grassR: 52, trees: 200, leaf: 34, lights: 2, shadow: true, sm: 1024, pr: 1.15, px: 1.35e6 }, Q = want === 'low' ? LOWQ : { grass: 95000, grassR: 64, trees: 330, leaf: 52, lights: 4, shadow: true, sm: 2048, pr: 1.75, px: 3.7e6 };
+const LOWQ = { grass: 42000, grassR: 58, trees: 200, leaf: 34, lights: 2, shadow: true, sm: 1024, pr: 1.15, px: 2.1e6 }, Q = want === 'low' ? LOWQ : { grass: 95000, grassR: 64, trees: 330, leaf: 52, lights: 4, shadow: true, sm: 2048, pr: 1.75, px: 3.7e6 };
 const lite = () => Q.leaf < 40; if (lite()) COW.cell = .07;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NeutralToneMapping; let PR = Math.min(devicePixelRatio, Q.pr); $('#gl').append(renderer.domElement);
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(48, 1, .12, 1500), env = makeEnv(scene, renderer); env.sun.shadow.mapSize.set(Q.sm, Q.sm); if (Q.sm < 2048) env.sun.shadow.radius = 2; // 그림자 지도가 작으면 덜 번지게 해야 점무늬가 안 보인다
 const fill = new THREE.PointLight('#ffeedd', 0, 7, 1.2); scene.add(fill); const hero = makeHero(), fx = makeWindFx(scene, touch ? 40 : 70), rain = makeRain(scene, touch ? 1200 : 3000); scene.add(hero.g);
-const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: lite() ? 2 : 4 }), comp = new EffectComposer(renderer, rt), bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .22, .7, 1.0);
-const grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, fl: { value: 0 } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position,1.);}', fragmentShader: 'uniform sampler2D tDiffuse;uniform float fl;varying vec2 v;void main(){vec3 c=texture2D(tDiffuse,v).rgb;float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,1.10);c+=vec3(.020,.042,.052)*(1.-smoothstep(0.,.5,l));c=mix(c,vec3(1.,.985,.90),.045);vec2 q=v-.5;c*=1.-dot(q,q)*.18;c+=fl;gl_FragColor=vec4(c,1.);}' });
-const guard = new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position,1.);}', fragmentShader: 'uniform sampler2D tDiffuse;varying vec2 v;void main(){vec3 c=texture2D(tDiffuse,v).rgb;if(!(c.r<1e4&&c.g<1e4&&c.b<1e4))c=vec3(1.);gl_FragColor=vec4(clamp(c,0.,5.),1.);}' }); comp.addPass(new RenderPass(scene, cam)); comp.addPass(guard); comp.addPass(bloom); comp.addPass(new OutputPass()); comp.addPass(grade);
+// 그리는 순서: 장면(rt) → 4분의 1 크기로 빛 번짐(rq) → 마지막 한 번에 가장자리 다듬기, 빛 더하기, 색 입히기.
+// 내장 그래픽은 여러 겹으로 그려 다듬기(MSAA)에 시간을 절반 넘게 쓰므로, 노트북에서는 마지막 단계에서 가장자리만 찾아 다듬는다
+const MS = weak && !touch ? 0 : lite() ? 2 : 4, rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: MS }), rq = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }), bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .22, .7, 1.0); bloom.compositeMaterial.uniforms.bloomFactors.value = [1.4, .6, .4, .2, 0];
+const OKC = 'vec3 ok(vec3 c){return c.r<1e4&&c.g<1e4&&c.b<1e4?clamp(c,0.,5.):vec3(1.);}';
+const guard = new ShaderPass({ uniforms: { tDiffuse: { value: null }, px: { value: new THREE.Vector2() } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position,1.);}', fragmentShader: 'uniform sampler2D tDiffuse;uniform vec2 px;varying vec2 v;' + OKC + 'void main(){gl_FragColor=vec4((ok(texture2D(tDiffuse,v+px).rgb)+ok(texture2D(tDiffuse,v-px).rgb)+ok(texture2D(tDiffuse,v+vec2(px.x,-px.y)).rgb)+ok(texture2D(tDiffuse,v+vec2(-px.x,px.y)).rgb))*.25,1.);}' });
+const grade = new OutputPass(), GU = grade.uniforms; Object.assign(GU, { fl: { value: 0 }, sh: { value: 0 }, aa: { value: 0 }, bl: { value: 1 }, tB: { value: bloom.renderTargetsHorizontal[0].texture }, px: { value: new THREE.Vector2(1, 1) } }); { const m = grade.material, f = m.fragmentShader, a = 'gl_FragColor = texture2D( tDiffuse, vUv );', z = f.lastIndexOf('}'); if (!f.includes(a)) throw new Error('grade');
+  m.fragmentShader = f.slice(0, z).replace(a, 'gl_FragColor=vec4(edge(vUv),1.);if(bl>0.)gl_FragColor.rgb+=texture2D(tB,vUv).rgb;').replace('uniform sampler2D tDiffuse;', `uniform sampler2D tDiffuse,tB;uniform float fl,sh,aa,bl;uniform vec2 px;${OKC}
+vec3 T(vec2 u){vec3 c=ok(texture2D(tDiffuse,u).rgb);return c/(1.+max(c.r,max(c.g,c.b)));}
+vec3 edge(vec2 u){vec3 m=T(u);if(aa>0.||sh>0.){const vec3 L=vec3(.299,.587,.114);vec3 A=T(u+vec2(-px.x,-px.y)),B=T(u+vec2(px.x,-px.y)),C=T(u+vec2(-px.x,px.y)),D=T(u+px);float a=dot(A,L),b=dot(B,L),c=dot(C,L),d=dot(D,L),e=dot(m,L),lo=min(e,min(min(a,b),min(c,d))),hi=max(e,max(max(a,b),max(c,d)));
+if(aa>0.&&hi-lo>max(.02,hi*.1)){vec2 g=vec2(c+d-a-b,a+c-b-d);g=clamp(g/(min(abs(g.x),abs(g.y))+max((a+b+c+d)*.03,.002)),-6.,6.)*px;vec3 p=.5*(T(u-g*.1667)+T(u+g*.1667)),q=p*.5+.25*(T(u-g*.5)+T(u+g*.5));float k=dot(q,L);m=k<lo||k>hi?p:q;}
+else if(sh>0.)m=clamp(m+(m-(A+B+C+D)*.25)*sh*.7,min(m,min(min(A,B),min(C,D))),max(m,max(max(A,B),max(C,D))));}
+return m/max(1.-max(m.r,max(m.g,m.b)),.1);}`) + 'vec3 c=gl_FragColor.rgb;float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,1.10);c+=vec3(.020,.042,.052)*(1.-smoothstep(0.,.5,l));c=mix(c,vec3(1.,.985,.90),.045);vec2 q=vUv-.5;c*=1.-dot(q,q)*.18;c+=fl;gl_FragColor=vec4(c,1.);}'; }
+grade.renderToScreen = true;
 // 창이 커도 그리는 점의 수는 Q.px를 넘지 않는다
-let pxK = 1; function size() { const w = innerWidth, h = innerHeight, pr = Math.min(PR, Math.sqrt(Q.px / (w * h))) * pxK; cam.aspect = w / h; cam.updateProjectionMatrix(); renderer.setPixelRatio(pr); renderer.setSize(w, h); comp.setPixelRatio(pr); comp.setSize(w, h); bloom.resolution.set(w / 2, h / 2); } addEventListener('resize', size); size();
+let pxK = 1; function size() { const w = innerWidth, h = innerHeight, pr = Math.min(PR, Math.sqrt(Q.px / (w * h))) * pxK; cam.aspect = w / h; cam.updateProjectionMatrix(); renderer.setPixelRatio(pr); renderer.setSize(w, h); { const W1 = Math.floor(w * pr), H1 = Math.floor(h * pr), W4 = Math.ceil(W1 / 4), H4 = Math.ceil(H1 / 4); rt.setSize(W1, H1); rq.setSize(W4, H4); bloom.setSize(W4 * 2, H4 * 2); guard.uniforms.px.value.set(1 / W1, 1 / H1); GU.px.value.set(1 / W1, 1 / H1); } GU.sh.value = Math.max(0, Math.min(.7, (Math.min(devicePixelRatio, 1.5) / pr - 1) * 1.4)); } addEventListener('resize', size); size();
 
 // ── 저장(막힌 창에서는 이번 접속 동안만) ──
 
@@ -47,7 +55,7 @@ const dayNo = () => S.days.indexOf(S.day) + 1, HOW = () => S.days.length === 2 ?
 
 // ── 소리 ──
 let ac, wg, wf, main, music; function audio() { if (ac) return; try { ac = new AudioContext(); main = ac.createGain(); main.gain.value = save.mute ? 0 : 1; const lim = ac.createDynamicsCompressor(); lim.threshold.value = -9; lim.ratio.value = 6; main.connect(lim).connect(ac.destination); const n = ac.sampleRate * 4, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < n; i++) { l = l * .97 + (Math.random() * 2 - 1) * .03; d[i] = l * 5; } const s = ac.createBufferSource(); s.buffer = b; s.loop = true; wf = ac.createBiquadFilter(); wf.type = 'bandpass'; wf.Q.value = .7; wg = ac.createGain(); wg.gain.value = 0; s.connect(wf).connect(wg).connect(main); s.start(); music = makeMusic(ac, main); setInterval(() => { if (!document.hidden) { music.tick(.7); music.mix(); } }, 120); } catch (e) { ac = music = null; } }
-document.addEventListener('visibilitychange', () => { skip = 4; if (ac) document.hidden ? ac.suspend() : ac.resume(); });
+document.addEventListener('visibilitychange', () => { skip = 2; if (ac) document.hidden ? ac.suspend() : ac.resume(); });
 const muted = () => document.querySelectorAll('.snd').forEach(b => { b.textContent = save.mute ? '소리 켜기' : '소리 끄기'; b.onclick = () => { save.mute = !save.mute; keep(); if (ac) main.gain.setTargetAtTime(save.mute ? 0 : 1, ac.currentTime, .05); muted(); }; });
 function chime(f, g = .06, d = 1.6, w = 0) { if (!ac) return; const o = ac.createOscillator(), a = ac.createGain(), t = ac.currentTime + w; o.frequency.value = f; o.type = 'triangle'; a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(g, t + .015); a.gain.exponentialRampToValueAtTime(.0005, t + d); o.connect(a).connect(main); o.start(t); o.stop(t + d); }
 
@@ -63,10 +71,10 @@ const known = (x, z) => seen[idx(x, z)] > .5;
 // ── 지역 불러오기 ──
 const FACE = {}; function wipe(g) { scene.remove(g); g.traverse(o => { if (o.geometry && !o.isSkinnedMesh && !o.isSprite) o.geometry.dispose(); }); }
 function load(i) {
-  skip = 5; if (W) { wipe(W.g); S.list.forEach(o => { wipe(o.v.g); wipe(o.line.g); o.zip && wipe(o.zip.g); }); } tags.forEach(t => t.remove()); tags.clear(); const reg = REGIONS[i]; setRegion(reg); buildTex(lite() ? 384 : 512); const g = new THREE.Group(); scene.add(g); const land = makeLand(g, Q), vil = makeVillage(g, Q), place = makePlace(g, land), grow = makeGrow(g);
+  skip = 3; slow = 0; if (W) { wipe(W.g); S.list.forEach(o => { wipe(o.v.g); wipe(o.line.g); o.zip && wipe(o.zip.g); }); } tags.forEach(t => t.remove()); tags.clear(); const reg = REGIONS[i]; setRegion(reg); buildTex(lite() ? 384 : 512); const g = new THREE.Group(); scene.add(g); const land = makeLand(g, Q), vil = makeVillage(g, Q), place = makePlace(g, land), grow = makeGrow(g);
   env.sea.visible = reg.id === 'coast'; env.sea.material.uniforms.hT.value = heightTex.h; vil.units.forEach(u => u.want = 0); Sim.extra.length = 0; const spots = makeSpots(g), shards = makeShards(g, reg.id), rides = makeRides(g);
   const folk = reg.people.map((p, k) => { const m = makePerson(p.who, p.tint, p.name); g.add(m.g); let [x, z] = p.at; if (reg.id === 'coast' && k === 1) { x = -47; z = 9; } m.g.position.set(x, hAt(x, z), z); m.g.rotation.y = Math.atan2(4 - x, 60 - z); return { ...p, m, x, z, x0: x, z0: z, a: m.g.rotation.y, v: 0, n: 0, wt: 2 + k }; });
-  W = { i, reg, g, land, vil, place, grow, folk, spots, shards, rides, path: 0 }; if (thinK < 1) thin(thinK); Object.assign(S, { list: [], day: 0, money: reg.money, D: null, logs: [], tab: TYPES[reg.shop[0]].res, met: new Set(), rec: new Set(), walked: 0, air: 0, rode: 0, prof: null, top: null, out: null, kept: undefined, asked: 0, pick: null, ghost: null, sel: null, tries: 0 }); [P.x, P.z] = reg.start; P.a = Math.PI; C.yaw = .12; C.pitch = .17; seen.fill(0); reveal(0, 0, 40); reveal(P.x, P.z, 30); calcField(); paint(); P.y = hAt(P.x, P.z); P.air = P.fly = false; P.ride = ''; P.vy = P.roll = 0; shCount(); snapCam = true; renderer.compile && 0; if (MON) { S.boss = null; S.again = S.duel = false; S.keptK = undefined; $('#mapb').hidden = false; soot.load(W); Sim.extra.push({ day: 0, soot: 1, f: () => (S.eatN ?? soot.left) * EAT }); }
+  W = { i, reg, g, land, vil, place, grow, folk, spots, shards, rides, path: 0 }; Object.assign(S, { list: [], day: 0, money: reg.money, D: null, logs: [], tab: TYPES[reg.shop[0]].res, met: new Set(), rec: new Set(), walked: 0, air: 0, rode: 0, prof: null, top: null, out: null, kept: undefined, asked: 0, pick: null, ghost: null, sel: null, tries: 0 }); [P.x, P.z] = reg.start; P.a = Math.PI; C.yaw = .12; C.pitch = .17; seen.fill(0); reveal(0, 0, 40); reveal(P.x, P.z, 30); calcField(); paint(); P.y = hAt(P.x, P.z); P.air = P.fly = false; P.ride = ''; P.vy = P.roll = 0; shCount(); snapCam = true; renderer.compile && 0; if (MON) { S.boss = null; S.again = S.duel = false; S.keptK = undefined; $('#mapb').hidden = false; soot.load(W); Sim.extra.push({ day: 0, soot: 1, f: () => (S.eatN ?? soot.left) * EAT }); }
 }
 const blocks = () => [...W.place.blocks.map(([x, z, foot]) => ({ x, z, foot, type: 'x' })), { x: W.grow.x, z: W.grow.z, foot: 9, type: 'x' }, ...S.list];
 
@@ -296,20 +304,22 @@ function step(dt) {
   if (music) Object.assign(music.now, { full: S.day > 0 || (run && S.lights >= .97) ? 1 : 0, night: run && U.night.value > .5 ? 1 : 0, storm: run && dN.storm && S.st > .6 ? 1 : 0, duck: talk || S.hold ? 1 : 0 });
   if (ac) { wg.gain.setTargetAtTime(Math.min(.34, .015 + wHere * .011 + (P.fly ? .06 : 0)), ac.currentTime, .3); wf.frequency.setTargetAtTime(180 + wHere * 34, ac.currentTime, .3); }
 }
-const render = () => comp.render();
 let last = 0, acc = 0, fr = 0, paused = false;
 // 느린 기기에서는 화질을 낮춘다. 많이 느리면 여러 단계를 한꺼번에 내린다. 찾은 단계는 저장해 두었다가 다음에 바로 쓴다
-let lv = 0, shN = 0, shE = lite() ? 2 : 1, skip = 0; if (shE > 1) renderer.shadowMap.autoUpdate = false; const soft = n => { for (const t of [comp.renderTarget1, comp.renderTarget2]) { t.samples = n; t.dispose(); } };
-const LV = [() => { pxK = .85; }, () => { bloom.enabled = false; shE = 3; renderer.shadowMap.autoUpdate = false; }, () => { pxK = .75; soft(0); thin(.6); }, () => { env.sun.castShadow = false; }, () => { pxK = .62; thin(.4); }, () => { pxK = .5; thin(.22); }];
-let thinK = 1; const thin = k => { thinK = k; W.land.grass.traverse(o => { const g = o.geometry; if (g?.isInstancedBufferGeometry) { g.userData.n ??= g.instanceCount; g.instanceCount = Math.round(g.userData.n * k); } }); };
-const lower = to => { while (lv < to && lv < LV.length) LV[lv++](); size(); };
+// 눈에 덜 띄는 것(그림자 새로 고침, 먼 풀)부터 줄이고, 점의 수는 나중에 조금씩 줄인다. 여유가 생기면 다시 올린다
+// [점의 수, 그림자를 몇 장면마다 새로 그릴지(0은 없음), 풀의 양, 빛 번짐, 가장자리 다듬기]
+const LV = [[1, 2, 1, 1, 4], [1, 3, .8, 1, 0], [.9, 3, .65, 1, 0], [.8, 4, .5, 1, 0], [.7, 4, .4, 0, 0], [.6, 0, .3, 0, 0], ...(noGpu ? [[.48, 0, .2, 0, 0]] : [])];
+let lv = 0, shN = 0, shE = 2, skip = 0, slow = 0, fast = 0, cap = 0, thinK = 1; renderer.shadowMap.autoUpdate = false;
+const setLv = to => { lv = Math.max(0, Math.min(LV.length - 1, to)); const [p, s, g, b, n] = LV[lv]; pxK = p; shE = s || 9; env.sun.castShadow = !!s; thinK = g; GU.bl.value = b; const ms = Math.min(n, MS); if (rt.samples !== ms) { rt.samples = ms; rt.dispose(); } GU.aa.value = ms ? 0 : 1; size(); }, lower = to => { if (to > lv) setLv(to); };
+const render = () => { W?.land.cull(cam, thinK); renderer.setRenderTarget(rt); renderer.render(scene, cam); if (GU.bl.value) { guard.render(renderer, rq, rt); bloom.render(renderer, null, rq); } grade.render(renderer, null, rt); };
 function loop(n) {
   requestAnimationFrame(loop); if (paused) return; const raw = (n - last) / 1000 || .016, dt = Math.min(.05, raw); last = n; step(dt); if (!renderer.shadowMap.autoUpdate) renderer.shadowMap.needsUpdate = ++shN % shE === 0; render();
-  // 창을 떠났다 오거나 마을을 불러온 직후의 몇 장면은 재지 않는다
-  if (skip > 0 || document.hidden) { skip--; fr = acc = 0; return; } acc += Math.min(raw, 1.5); fr++; if (acc > .9 && fr >= 4 && (fr >= 24 || acc > 1.4)) { const f = fr / acc; fr = acc = 0; if (f < 34 && lv < LV.length) { lower(lv + (f < 11 ? 4 : f < 18 ? 3 : f < 26 ? 2 : 1)); save.lv = lv; skip = 3; if (lv > 3 && !lite() && !save.q) { save.slow = 1; save.lv = Math.max(0, lv - 3); Object.assign(Q, LOWQ); COW.cell = .07; thinK = 1; size(); } // 다음 마을부터 가벼운 화면으로 짓는다
-    keep(); } }
+  // 창을 떠났다 오거나 마을을 불러온 직후에는 그래픽 준비로 잠깐 느리므로 3초쯤 재지 않는다. 두 번 이어서 느릴 때만 낮춘다
+  if (document.hidden) skip = 2; if (skip > 0) { skip -= Math.min(raw, .5); fr = acc = 0; return; } acc += Math.min(raw, 1); fr++; if (acc < 1.2 || fr < 4) return; const f = fr / acc; fr = acc = 0;
+  if (f < 32) { fast = 0; if (++slow > 1 && lv < LV.length - 1) { cap = Math.max(cap, lv + 1); setLv(lv + (f < 14 ? 2 : 1)); slow = 0; skip = .6; save.lv = lv; if (lv > 3 && !lite() && !save.q) save.slow = 1; keep(); } }
+  else { slow = 0; fast = f > 52 ? fast + 1 : 0; if (fast > 5 && lv > cap) { setLv(lv - 1); fast = 0; skip = .6; save.lv = lv; keep(); } }
 }
 // 태블릿은 다른 앱을 쓰다 돌아오면 3D 화면을 거두어 가기도 한다. 하던 일은 저장돼 있으니 다시 열게 한다
 renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); paused = true; park(); note('<h2>화면이 쉬러 갔다</h2><p>다른 앱을 쓰는 동안 태블릿이 3D 화면을 닫았다. 하던 일은 저장되어 있다.</p><div class="btns"><button class="go">다시 열기</button></div>', () => location.reload()); });
 window.__g = { balance, get heroP() { return hero.P; }, get music() { return music; }, makeMusic, FACE, sel: o => select(o), proj: (x, z) => { v3.set(x, Math.max(0, hAt(x, z)), z).project(cam); return [(v3.x + 1) / 2 * innerWidth, (1 - v3.y) / 2 * innerHeight]; }, view: ([a, b, c, d, e, f]) => { cam.position.set(a, b, c); cam.lookAt(d, e, f); cam.updateMatrixWorld(); }, S, P, C, B, R, jump, board, unboard, liftAt, ventLift, hold: v => jumpHeld = v, step, render: () => { renderer.shadowMap.needsUpdate = true; render(); }, Q, gpu, act, goFix, env, key, enter, load, build, walk, runDay, ghost, put, reveal, Sim, get W() { return W; }, pause: v => paused = v, windBase, hAt, renderer, openMap, save, solid, cam, renderer, lower, get lv() { return lv; }, get touch() { return touch; }, get statics() { return statics(); }, tall, push, soot };
-document.fonts.ready.then(() => { load(0); if (save.lv && !save.q) lower(save.lv - 1); $('#slow').hidden = !noGpu; step(.016); render(); $('#load').hidden = true; if (!qs.has('hold')) requestAnimationFrame(loop); window.__ready = 1; });
+document.fonts.ready.then(() => { load(0); skip = 3; setLv(save.q ? 0 : (save.lv || 0) - 1); $('#slow').hidden = !noGpu; step(.016); render(); $('#load').hidden = true; if (!qs.has('hold')) requestAnimationFrame(loop); window.__ready = 1; });

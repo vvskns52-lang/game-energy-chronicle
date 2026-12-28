@@ -19,6 +19,8 @@ export const rockTex = () => rockT ??= pack(256, (u, v) => { const w = (pn(u * 4
 // 흙: 잔자갈이 박힌 다져진 흙
 export const soilTex = () => soilT ??= pack(256, (u, v) => { const [a, b, r, s] = cell(u * 14, v * 14, 14), on = r > .62 ? ss(.46, .2, a) * (.4 + s * .6) : 0, n = pn(u * 6, v * 6, 6) * .6 + pn(u * 22, v * 22, 22) * .4; return [n * .35 + on * .45, .42 + n * .26 + on * (.10 + s * .22)]; }, 2.2);
 
+// 땅에 얹는 얼룩용 난수 그림. 계산으로 만들던 노이즈를 한 번 읽는 것으로 바꾼다
+let nT; export const noiseTex = () => { if (nT) return nT; const d = new Uint8Array(65536); let s = 4711; for (let i = 0; i < 65536; i++) d[i] = (s = (s * 48271) % 2147483647) >> 8 & 255; nT = new THREE.DataTexture(d, 256, 256, THREE.RedFormat); nT.wrapS = nT.wrapT = THREE.RepeatWrapping; nT.magFilter = nT.minFilter = THREE.LinearFilter; nT.needsUpdate = true; return nT; };
 // 물결: 아래로 길게 늘어난 잔물결. 흐름 지도를 따라 흘려보낸다
 export const rippleTex = () => ripT ??= pack(256, (u, v) => { const w = pn(u * 4 + 1, v * 4, 4) * .8, n = pn(u * 7 + w, v * 5 + w, 35) * .55 + pn(u * 16 + w * 2, v * 11, 176) * .3 + pn(u * 34, v * 23, 782) * .15; return [n, n]; }, 3.2);
 // 돌·콘크리트처럼 한 가지 색이던 재질에 바위 무늬를 입힌다. 보는 위치가 아니라 땅 위의 자리로 무늬를 정한다
