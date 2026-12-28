@@ -26,7 +26,7 @@ const gpu = (() => { try { const c = renderer.getContext(), e = c.getExtension('
 const noGpu = /swiftshader|basic render|llvmpipe|softpipe|software/i.test(gpu), weak = noGpu || /intel(?!.*\barc\b)|\buhd\b|\biris\b|radeon(\(tm\))?( vega \d+)? graphics|vega \d+ (mobile )?graphics|mali|adreno|powervr/i.test(gpu);
 const want = low ? 'low' : qs.get('q') === 'high' ? 'high' : save.q || (touch || weak || save.slw ? 'low' : 'high');
 const LOWQ = { grass: 42000, grassR: 58, trees: 200, leaf: 34, lights: 2, shadow: true, sm: 1024, pr: 1.15, px: 2.1e6 }, Q = want === 'low' ? LOWQ : { grass: 95000, grassR: 64, trees: 330, leaf: 52, lights: 4, shadow: true, sm: 2048, pr: 1.75, px: 3.7e6 };
-const lite = () => Q.leaf < 40; if (lite()) COW.cell = .07;
+if (weak && !noGpu && !touch) Object.assign(LOWQ, { sm: 1536, pr: 1.5 }); const lite = () => Q.leaf < 40; if (lite()) COW.cell = .07;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NeutralToneMapping; let PR = Math.min(devicePixelRatio, Q.pr); $('#gl').append(renderer.domElement);
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(48, 1, .12, 1500), env = makeEnv(scene, renderer); env.sun.shadow.mapSize.set(Q.sm, Q.sm); if (Q.sm < 2048) env.sun.shadow.radius = 2; // 그림자 지도가 작으면 덜 번지게 해야 점무늬가 안 보인다
 const fill = new THREE.PointLight('#ffeedd', 0, 7, 1.2); scene.add(fill); const hero = makeHero(), fx = makeWindFx(scene, touch ? 40 : 70), rain = makeRain(scene, touch ? 1200 : 3000); scene.add(hero.g);
@@ -308,7 +308,7 @@ let last = 0, acc = 0, fr = 0, paused = false;
 // 느린 기기에서는 화질을 낮춘다. 많이 느리면 여러 단계를 한꺼번에 내린다. 찾은 단계는 저장해 두었다가 다음에 바로 쓴다
 // 눈에 덜 띄는 것(그림자 새로 고침, 먼 풀)부터 줄이고, 점의 수는 나중에 조금씩 줄인다. 여유가 생기면 다시 올린다
 // [점의 수, 그림자를 몇 장면마다 새로 그릴지(0은 없음), 풀의 양, 빛 번짐, 가장자리 다듬기]
-const LV = [[1, 2, 1, 1, 4], [1, 3, .8, 1, 0], [.9, 3, .65, 1, 0], [.8, 4, .5, 1, 0], [.7, 4, .4, 0, 0], [.6, 0, .3, 0, 0], ...(noGpu ? [[.48, 0, .2, 0, 0]] : [])];
+const LV = [[1, 2, 1, 1, 4], [1, 3, .75, 1, 0], [1, 4, .5, 1, 0], [.9, 4, .5, 1, 0], [.8, 5, .4, 0, 0], [.7, 0, .3, 0, 0], ...(noGpu ? [[.48, 0, .2, 0, 0]] : [])];
 let lv = 0, shN = 0, shE = 2, skip = 0, slow = 0, fast = 0, cap = 0, thinK = 1, fresh = false; renderer.shadowMap.autoUpdate = false;
 const setLv = to => { lv = Math.max(0, Math.min(LV.length - 1, to)); const [p, s, g, b, n] = LV[lv]; pxK = p; shE = s || 9; env.sun.castShadow = !!s; thinK = g; GU.bl.value = b; const ms = Math.min(n, MS); if (rt.samples !== ms) { rt.samples = ms; rt.dispose(); } GU.aa.value = ms ? 0 : 1; size(); }, lower = to => { if (to > lv) setLv(to); };
 // 마을을 불러온 뒤 첫 장면에서는 재질 준비를 한꺼번에 맡긴다. 하나씩 차례로 기다리지 않아 빨리 켜진다
@@ -317,7 +317,8 @@ function loop(n) {
   requestAnimationFrame(loop); if (paused) return; const raw = (n - last) / 1000 || .016, dt = Math.min(.05, raw); last = n; step(dt); if (!renderer.shadowMap.autoUpdate) renderer.shadowMap.needsUpdate = ++shN % shE === 0; render();
   // 창을 떠났다 오거나 마을을 불러온 직후에는 그래픽 준비로 잠깐 느리므로 3초쯤 재지 않는다. 두 번 이어서 느릴 때만 낮춘다
   if (document.hidden) skip = 2; if (skip > 0) { skip -= Math.min(raw, .5); fr = acc = 0; return; } acc += Math.min(raw, 1); fr++; if (acc < 1.2 || fr < 4) return; const f = fr / acc; fr = acc = 0;
-  if (f < 32) { fast = 0; if (++slow > 1 && lv < LV.length - 1) { cap = Math.max(cap, lv + 1); setLv(lv + (f < 14 ? 2 : 1)); slow = 0; skip = .6; save.lvl = lv; if (lv > 3 && !lite() && !save.q) save.slw = 1; keep(); } }
+  if (f < (lv < 2 ? 34 : 25)) { // 점의 수가 줄어드는 단계로는 초당 25장이 안 될 때만 내려간다
+    fast = 0; if (++slow > 1 && lv < LV.length - 1) { cap = Math.max(cap, lv + 1); setLv(lv + (f < 12 ? 2 : 1)); slow = 0; skip = .6; save.lvl = lv; if (lv > 3 && !lite() && !save.q) save.slw = 1; keep(); } }
   else { slow = 0; fast = f > 52 ? fast + 1 : 0; if (fast > 5 && lv > cap) { setLv(lv - 1); fast = 0; skip = .6; save.lvl = lv; keep(); } }
 }
 // 태블릿은 다른 앱을 쓰다 돌아오면 3D 화면을 거두어 가기도 한다. 하던 일은 저장돼 있으니 다시 열게 한다
