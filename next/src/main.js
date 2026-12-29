@@ -24,9 +24,15 @@ let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: false, power
 // 화질 고르기. 태블릿과 내장 그래픽 노트북은 가벼운 화면으로 시작한다. 고른 값(save.q)이나 ?q=low, ?q=high가 있으면 그대로 따른다
 const gpu = (() => { try { const c = renderer.getContext(), e = c.getExtension('WEBGL_debug_renderer_info'); return String(c.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : c.RENDERER)); } catch (e) { return ''; } })();
 const noGpu = /swiftshader|basic render|llvmpipe|softpipe|software/i.test(gpu), weak = noGpu || /intel(?!.*\barc\b)|\buhd\b|\biris\b|radeon(\(tm\))?( vega \d+)? graphics|vega \d+ (mobile )?graphics|mali|adreno|powervr/i.test(gpu);
-const want = low ? 'low' : qs.get('q') === 'high' ? 'high' : save.q || (touch || weak || save.slw ? 'low' : 'high');
-const LOWQ = { grass: 42000, grassR: 58, trees: 200, leaf: 34, lights: 2, shadow: true, sm: 1024, pr: 1.15, px: 2.1e6 }, Q = want === 'low' ? LOWQ : { grass: 95000, grassR: 64, trees: 330, leaf: 52, lights: 4, shadow: true, sm: 2048, pr: 1.75, px: 3.7e6 };
+// 최대 사양 버전(soot-max.html)은 늘 가장 고운 화면으로 시작하고, 느려도 선명함은 낮추지 않는다
+const MAXQ = !!window.ONSEOM_MAX;
+const want = MAXQ ? 'high' : low ? 'low' : qs.get('q') === 'high' ? 'high' : save.q || (touch || weak || save.slw ? 'low' : 'high');
+const LOWQ = { grass: 42000, grassR: 58, trees: 200, leaf: 34, lights: 2, shadow: true, sm: 1024, pr: 1.15, px: 2.1e6 }, Q = want === 'low' ? LOWQ : { grass: 95000, grassR: 64, trees: 330, leaf: 52, lights: 4, shadow: true, sm: 2048, pr: 1.75, px: 3.7e6 }; if (MAXQ && !weak) Object.assign(Q, { pr: 2, px: 6e6 });
 if (weak && !noGpu && !touch) Object.assign(LOWQ, { sm: 1536, pr: 1.5 }); const lite = () => Q.leaf < 40; if (lite()) COW.cell = .07;
+// three의 그림자는 점을 흩뿌려 가장자리를 번지게 해서 그물무늬가 보인다. 자리를 고정한 표본으로 바꿔 매끈하게 한다
+{ const k = 'shadowmap_pars_fragment', f = THREE.ShaderChunk[k], i = f.indexOf('float phi = interleavedGradientNoise'), a = f.indexOf('shadow = (', i), z = f.indexOf(') * 0.2;', a); if (i < 0 || a < 0 || z < 0) throw new Error('shadow');
+  const tap = (x, y, w) => `texture(shadowMap,vec3(shadowCoord.xy+vec2(${x.toFixed(2)},${y.toFixed(2)})*texelSize,shadowCoord.z))*${w}`, L = lite() ? [[-.9, -.4], [.4, -.9], [.9, .4], [-.4, .9]].map(([x, y]) => tap(x, y, '.25')) : [-1.5, 0, 1.5].flatMap(x => [-1.5, 0, 1.5].map(y => tap(x, y, ((x ? 1 : 2) * (y ? 1 : 2) / 16).toFixed(4))));
+  THREE.ShaderChunk[k] = f.slice(0, i) + 'shadow = ' + L.join('+') + ';' + f.slice(z + 8); }
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NeutralToneMapping; let PR = Math.min(devicePixelRatio, Q.pr); $('#gl').append(renderer.domElement);
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(48, 1, .12, 1500), env = makeEnv(scene, renderer); env.sun.shadow.mapSize.set(Q.sm, Q.sm); if (Q.sm < 2048) env.sun.shadow.radius = 2; // 그림자 지도가 작으면 덜 번지게 해야 점무늬가 안 보인다
 const fill = new THREE.PointLight('#ffeedd', 0, 7, 1.2); scene.add(fill); const hero = makeHero(), fx = makeWindFx(scene, touch ? 40 : 70), rain = makeRain(scene, touch ? 1200 : 3000); scene.add(hero.g);
@@ -116,7 +122,7 @@ let noteDone = null; const lit1 = q => { document.querySelectorAll('.hi').forEac
 function note(html, done, hi) { S.hold = true; for (const k in key) key[k] = 0; J.x = J.y = 0; $('#note').hidden = false; $('#note .nb').innerHTML = html; lit1(hi); noteDone = done; const g = $('#note .go'); if (g) { g.onclick = closeNote; g.focus({ preventScroll: true }); } }
 function closeNote() { $('#note').hidden = true; S.hold = false; lit1(); document.activeElement?.blur?.(); const f = noteDone; noteDone = null; f && f(); }
 const seenC = new Set(); function coach(k) { if (seenC.has(k)) return; seenC.add(k); let [t, p, hi] = COACH[k]; if (touch) p = p.replace('F를 눌러', '빛 비추기를 눌러').replace('A와 D로', '왼쪽 원을 밀어').replace(/Space를 누르고/g, '뛰어오르기를 누르고').replace('Space를 누르면', '뛰어오르기를 누르면'); note(`<h2>${t}</h2><p>${p}</p><div class="btns"><button class="go">알겠어요</button></div>`, null, hi); }
-$('#helpb').onclick = () => { if (S.hold) return; note(MON ? HELP(touch).replace('<b>음악</b>', SOOT_HELP(touch) + '<b>음악</b>') : HELP(touch)); const e = $('#qsel'), cur = save.q || ''; e?.querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.q === cur); b.onclick = () => { if (b.dataset.q === cur) return; if (b.dataset.q) save.q = b.dataset.q; else delete save.q; delete save.lvl; delete save.slw; park(); keep(); const u = new URL(location.href); u.searchParams.delete('q'); u.href === location.href ? location.reload() : location.replace(u); }; }); };
+$('#helpb').onclick = () => { if (S.hold) return; note(MON ? HELP(touch).replace('<b>음악</b>', SOOT_HELP(touch) + '<b>음악</b>') : HELP(touch)); if (MAXQ) $('#qsel').textContent = '가장 고운 화면으로 고정되어 있다. 끊기면 저사양 버전을 쓴다.'; const e = $('#qsel'), cur = save.q || ''; e?.querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.q === cur); b.onclick = () => { if (b.dataset.q === cur) return; if (b.dataset.q) save.q = b.dataset.q; else delete save.q; delete save.lvl; delete save.slw; park(); keep(); const u = new URL(location.href); u.searchParams.delete('q'); u.href === location.href ? location.reload() : location.replace(u); }; }); };
 
 // ── 할 일 ──
 function todo() {
@@ -308,7 +314,7 @@ let last = 0, acc = 0, fr = 0, paused = false;
 // 느린 기기에서는 화질을 낮춘다. 많이 느리면 여러 단계를 한꺼번에 내린다. 찾은 단계는 저장해 두었다가 다음에 바로 쓴다
 // 눈에 덜 띄는 것(그림자 새로 고침, 먼 풀)부터 줄이고, 점의 수는 나중에 조금씩 줄인다. 여유가 생기면 다시 올린다
 // [점의 수, 그림자를 몇 장면마다 새로 그릴지(0은 없음), 풀의 양, 빛 번짐, 가장자리 다듬기]
-const LV = [[1, 2, 1, 1, 4], [1, 3, .75, 1, 0], [1, 4, .5, 1, 0], [.9, 4, .5, 1, 0], [.8, 5, .4, 0, 0], [.7, 0, .3, 0, 0], ...(noGpu ? [[.48, 0, .2, 0, 0]] : [])];
+const LV = MAXQ ? [[1, 2, 1, 1, 4], [1, 3, .85, 1, 4], [1, 4, .7, 1, 0]] : [[1, 2, 1, 1, 4], [1, 3, .75, 1, 0], [1, 4, .5, 1, 0], [.9, 4, .5, 1, 0], [.8, 5, .4, 0, 0], [.7, 0, .3, 0, 0], ...(noGpu ? [[.48, 0, .2, 0, 0]] : [])];
 let lv = 0, shN = 0, shE = 2, skip = 0, slow = 0, fast = 0, cap = 0, thinK = 1, fresh = false; renderer.shadowMap.autoUpdate = false;
 const setLv = to => { lv = Math.max(0, Math.min(LV.length - 1, to)); const [p, s, g, b, n] = LV[lv]; pxK = p; shE = s || 9; env.sun.castShadow = !!s; thinK = g; GU.bl.value = b; const ms = Math.min(n, MS); if (rt.samples !== ms) { rt.samples = ms; rt.dispose(); } GU.aa.value = ms ? 0 : 1; size(); }, lower = to => { if (to > lv) setLv(to); };
 // 마을을 불러온 뒤 첫 장면에서는 재질 준비를 한꺼번에 맡긴다. 하나씩 차례로 기다리지 않아 빨리 켜진다
@@ -318,10 +324,10 @@ function loop(n) {
   // 창을 떠났다 오거나 마을을 불러온 직후에는 그래픽 준비로 잠깐 느리므로 3초쯤 재지 않는다. 두 번 이어서 느릴 때만 낮춘다
   if (document.hidden) skip = 2; if (skip > 0) { skip -= Math.min(raw, .5); fr = acc = 0; return; } acc += Math.min(raw, 1); fr++; if (acc < 1.2 || fr < 4) return; const f = fr / acc; fr = acc = 0;
   if (f < (lv < 2 ? 34 : 25)) { // 점의 수가 줄어드는 단계로는 초당 25장이 안 될 때만 내려간다
-    fast = 0; if (++slow > 1 && lv < LV.length - 1) { cap = Math.max(cap, lv + 1); setLv(lv + (f < 12 ? 2 : 1)); slow = 0; skip = .6; save.lvl = lv; if (lv > 3 && !lite() && !save.q) save.slw = 1; keep(); } }
-  else { slow = 0; fast = f > 52 ? fast + 1 : 0; if (fast > 5 && lv > cap) { setLv(lv - 1); fast = 0; skip = .6; save.lvl = lv; keep(); } }
+    fast = 0; if (++slow > 1 && lv < LV.length - 1) { cap = Math.max(cap, lv + 1); setLv(lv + (f < 12 ? 2 : 1)); slow = 0; skip = .6; if (!MAXQ) save.lvl = lv; if (lv > 3 && !lite() && !save.q) save.slw = 1; keep(); } }
+  else { slow = 0; fast = f > 52 ? fast + 1 : 0; if (fast > 5 && lv > cap) { setLv(lv - 1); fast = 0; skip = .6; if (!MAXQ) save.lvl = lv; keep(); } }
 }
 // 태블릿은 다른 앱을 쓰다 돌아오면 3D 화면을 거두어 가기도 한다. 하던 일은 저장돼 있으니 다시 열게 한다
 renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); paused = true; park(); note('<h2>화면이 쉬러 갔다</h2><p>다른 앱을 쓰는 동안 태블릿이 3D 화면을 닫았다. 하던 일은 저장되어 있다.</p><div class="btns"><button class="go">다시 열기</button></div>', () => location.reload()); });
-window.__g = { balance, get heroP() { return hero.P; }, get music() { return music; }, makeMusic, FACE, sel: o => select(o), proj: (x, z) => { v3.set(x, Math.max(0, hAt(x, z)), z).project(cam); return [(v3.x + 1) / 2 * innerWidth, (1 - v3.y) / 2 * innerHeight]; }, view: ([a, b, c, d, e, f]) => { cam.position.set(a, b, c); cam.lookAt(d, e, f); cam.updateMatrixWorld(); }, S, P, C, B, R, jump, board, unboard, liftAt, ventLift, hold: v => jumpHeld = v, step, render: () => { renderer.shadowMap.needsUpdate = true; render(); }, Q, gpu, act, goFix, env, key, enter, load, build, walk, runDay, ghost, put, reveal, Sim, get W() { return W; }, pause: v => paused = v, windBase, hAt, renderer, openMap, save, solid, cam, renderer, lower, get lv() { return lv; }, get touch() { return touch; }, get statics() { return statics(); }, tall, push, soot };
-document.fonts.ready.then(() => { load(0); skip = 3; setLv(save.q ? 0 : (save.lvl || 0) - 1); $('#slow').hidden = !noGpu; step(.016); render(); $('#load').hidden = true; if (!qs.has('hold')) requestAnimationFrame(loop); window.__ready = 1; });
+window.__g = { balance, get heroP() { return hero.P; }, get music() { return music; }, makeMusic, FACE, sel: o => select(o), proj: (x, z) => { v3.set(x, Math.max(0, hAt(x, z)), z).project(cam); return [(v3.x + 1) / 2 * innerWidth, (1 - v3.y) / 2 * innerHeight]; }, view: ([a, b, c, d, e, f]) => { cam.position.set(a, b, c); cam.lookAt(d, e, f); cam.updateMatrixWorld(); }, S, P, C, B, R, jump, board, unboard, liftAt, ventLift, hold: v => jumpHeld = v, step, render: () => { renderer.shadowMap.needsUpdate = true; render(); }, Q, gpu, act, goFix, env, key, enter, load, build, walk, runDay, ghost, put, reveal, Sim, get W() { return W; }, pause: v => paused = v, windBase, hAt, renderer, openMap, save, solid, cam, lower, get lv() { return lv; }, get touch() { return touch; }, get statics() { return statics(); }, tall, push, soot };
+document.fonts.ready.then(() => { load(0); skip = 3; setLv(save.q || MAXQ ? 0 : (save.lvl || 0) - 1); $('#slow').hidden = !noGpu; step(.016); render(); $('#load').hidden = true; if (!qs.has('hold')) requestAnimationFrame(loop); window.__ready = 1; });
