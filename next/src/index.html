@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title><!--BASE-->온섬<!--/BASE--><!--MON-->온섬: 그을음의 밤<!--/MON--></title><style>/*FONT*/
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title><!--BASE-->온섬<!--/BASE--><!--MON-->온섬: 그을음의 밤<!--/MON--></title><style>/*FONT*/
 :root{--ink:#203632;--paper:#fffbed;--deep:#142e2c;--accent:#11635e;--light:#a9e3d5;--amber:var(--accent);--dim:#465952;--shadow:0 3px 0 #132b2940,0 6px 18px #10241f30}
 [data-region=coast],.reg[data-i="0"]{--accent:#086269;--light:#a5e7e2}
 [data-region=valley],.reg[data-i="1"]{--accent:#305f37;--light:#c1e8a4}
@@ -210,7 +210,26 @@ canvas:not(#gl canvas){display:block;width:100%;min-width:0;background-color:#15
 /*/MON*/
 @media(max-height:560px){.touch #stick{width:112px;height:112px}.touch #jump,.touch #lit{width:80px;height:80px;font-size:14px;padding:4px}.touch #lit{right:calc(var(--edge) + 90px)}.touch #act{bottom:calc(var(--edge) + 92px);min-height:48px;padding:6px 14px;font-size:16px}.touch #help2{bottom:calc(var(--edge) + 146px);min-height:44px}.touch #mapb{min-height:44px}.touch #dial{width:92px;top:57px}.touch #say{margin-bottom:56px}}
 
+/* 휴대폰: 옆으로 돌려서 한다. 카메라 구멍과 둥근 모서리를 피해 안쪽으로 들인다(--sl, --sr, --sb) */
+:root{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px)}
+#turn{display:none}
+.phone #hud{--rx:calc(var(--edge) + var(--sr));--bx:calc(var(--edge) + var(--sb)*.6);--left:230px;padding:var(--edge) var(--rx) var(--bx) calc(var(--edge) + var(--sl))}
+.phone #stick{left:calc(var(--edge) + var(--sl));bottom:var(--bx)}.phone #jump{right:var(--rx);bottom:var(--bx)}.phone #lit{right:calc(var(--rx) + 90px);bottom:var(--bx)}
+.phone #act{right:var(--rx);bottom:calc(var(--bx) + 92px)}.phone #help2{right:var(--rx);bottom:calc(var(--bx) + 146px)}.phone #mapb{bottom:var(--bx)}.phone #dial{right:var(--rx)}.phone #lanb{right:calc(var(--rx) + 104px)}
+.phone #title{padding-left:calc(6vw + var(--sl));padding-bottom:calc(5vh + var(--sb))}.phone :is(#rep,#note){padding:8px calc(12px + var(--sr)) 8px calc(12px + var(--sl))}.phone .nb{max-height:calc(100dvh - 16px)}
+.phone #map h2{left:calc(10px + var(--sl))}.phone #map .btns{left:calc(8px + var(--sl))}.phone #duel{right:calc(10px + var(--sr))}
+.phone #map h2{font-size:15px;padding:6px 10px;max-width:none;white-space:nowrap}.phone #heading{max-width:calc(100% - 404px)}.phone #goal{font-size:16px;line-height:1.25}.phone #sub{font-size:13px}
+/* 할 일은 지금 할 것 하나만 보인다. 왼쪽 원에 가리지 않게 */
+.phone #hud:has(#build[hidden]):has(#run[hidden]) #todo>*:not(.now){display:none}
+.phone #hud:has(#run:not([hidden])) #say{margin-bottom:0;font-size:14px}
+/* 하루 보내기: 시각과 전기를 한 줄에, 단추는 그 아래 한 줄에 */
+.phone #rb{display:flex;flex-wrap:wrap;gap:3px 14px;align-items:baseline}.phone #clock{font-size:16px;white-space:nowrap}.phone #mix{display:flex;flex-wrap:wrap;gap:0 10px;font-size:13px;line-height:1.35}.phone #rb .btns{width:100%;gap:6px;flex-wrap:nowrap}.phone #rb button{flex:1 1 0;max-width:none;min-width:0;min-height:42px;font-size:14px;padding:3px 6px;line-height:1.2;white-space:normal}.phone #ch{height:62px}
+.phone #sel{line-height:1.2;padding:5px 9px}.phone #sel input{height:30px}.phone #sel button{min-height:36px;padding:4px 10px;font-size:14px}.phone #sel p{margin-bottom:1px;font-size:14px}
+@media(max-width:740px){.phone #rt b{font-size:14px}.phone #rt{font-size:13px;padding:0 3px 0 7px}.phone #rt span{margin-right:2px}.phone #rt .txt{padding:4px;font-size:14px}.phone #heading{max-width:calc(100% - 374px)}.phone #goal{font-size:15px}.phone #sub{font-size:12.5px}.phone #boss{width:calc(100% - 390px)}.phone .card{width:94px}}
+@media(orientation:portrait){.phone #turn{position:fixed;inset:0;z-index:9;display:grid;place-content:center;justify-items:center;gap:18px;padding:28px;text-align:center;background:var(--deep);color:var(--paper);font-size:17px}#turn b{font:700 28px/1.3 G,serif}#turn p{max-width:19em}#turn .go{align-self:auto;justify-self:center;background:#ffe2a2;color:#213630;font-size:19px;padding:13px 24px}
+#turn i{width:58px;height:100px;border:4px solid #ffd27a;border-radius:11px;animation:turn 2.6s ease-in-out infinite}}@keyframes turn{0%,25%{transform:none}60%,90%{transform:rotate(-90deg)}}
 </style></head><body><div id="gl"></div>
+<div id="turn"><i></i><b>휴대폰을 옆으로 돌리자</b><p>온섬은 넓은 화면으로 둘러본다. 돌려도 그대로면 휴대폰의 화면 회전 잠금을 끈다.</p><button class="go" id="turnb" hidden>가로 화면으로 바꾸기</button></div>
 <div id="title"><h1><span>온</span>섬</h1><p><!--BASE-->불이 꺼진 온섬에 네 마을이 남았다. 바람과 물, 햇빛과 땅속 열로 하루 24시간 불을 지켜라.<!--/BASE--><!--MON-->옛 석탄 발전소의 매연이 그을음이 되어 네 마을의 전기를 빼먹는다. 바람과 물, 햇빛과 땅속 열로 불을 지키고 매연의 우두머리를 물리쳐라.<!--/MON--></p><button class="go" id="start">섬으로 들어가기</button><p id="slow" hidden>이 브라우저는 그래픽 가속이 꺼져 있어 화면이 많이 끊긴다. 크롬이나 엣지의 설정에서 ‘시스템’을 열고 ‘그래픽 가속 사용’을 켠 뒤 브라우저를 다시 열자.</p></div>
 <div id="map" class="page" hidden><div class="in"><h2>네 마을의 불이 꺼져 있다</h2><div id="regs"></div><!--MON--><button class="go" id="duel">우두머리와 바로 겨루기</button><!--/MON--><div class="btns"><button class="go" id="linkb" hidden>네 마을을 전선으로 잇기</button><button class="txt" id="len"></button><button class="txt" id="all">네 지역 모두 열기</button><button class="txt" id="wipe">처음부터 다시 하기</button><button class="txt snd"></button></div></div></div>
 <div id="hud" hidden><div id="tags"></div><div id="top" class="sh"><div id="heading"><div id="goal"></div><div id="sub"></div></div><ol id="todo"></ol></div><div id="rt" class="sh"><!--MON--><span id="son"></span><!--/MON--><span id="shn" hidden></span><span id="mon"></span><button class="txt snd"></button><button class="txt" id="helpb">도움말</button><button class="txt" id="out">섬 지도</button></div><div id="say" class="sh" role="status"></div>
