@@ -27,7 +27,7 @@ let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: false, power
 const gpu = (() => { try { const c = renderer.getContext(), e = c.getExtension('WEBGL_debug_renderer_info'); return String(c.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : c.RENDERER)); } catch (e) { return ''; } })();
 const noGpu = /swiftshader|basic render|llvmpipe|softpipe|software/i.test(gpu), weak = noGpu || /intel(?!.*\barc\b)|\buhd\b|\biris\b|radeon(\(tm\))?( vega \d+)? graphics|vega \d+ (mobile )?graphics|mali|adreno|powervr/i.test(gpu);
 // 최대 사양 버전(soot-max.html)은 늘 가장 고운 화면으로 시작하고, 느려도 선명함은 낮추지 않는다
-const MAXQ = !!window.ONSEOM_MAX;
+const MAXQ = !!window.ONSEOM_MAX && !phone; // 휴대폰에서는 최대 사양 버전도 가볍게 연다
 const want = MAXQ ? 'high' : low ? 'low' : qs.get('q') === 'high' ? 'high' : save.q || (touch || weak || save.slw ? 'low' : 'high');
 const LOWQ = { grass: 42000, grassR: 58, trees: 200, leaf: 34, lights: 2, shadow: true, sm: 1024, pr: 1.15, px: 2.1e6 }, Q = want === 'low' ? LOWQ : { grass: 95000, grassR: 64, trees: 330, leaf: 52, lights: 4, shadow: true, sm: 2048, pr: 1.75, px: 3.7e6 }; if (MAXQ && !weak) Object.assign(Q, { pr: 2, px: 6e6 });
 if (weak && !noGpu && !touch) Object.assign(LOWQ, { sm: 1536, pr: 1.5 }); if (phone) Object.assign(LOWQ, { pr: 1.5, px: 1.1e6 }); const lite = () => Q.leaf < 40; if (lite()) COW.cell = .07;
